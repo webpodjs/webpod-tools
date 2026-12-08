@@ -1,0 +1,58 @@
+diff -ruN a/src/error.rs b/src/error.rs
+--- a/src/error.rs
++++ b/src/error.rs
+@@ -24,7 +24,7 @@
+ 
+ impl From<platform::Error> for Error {
+     fn from(e: platform::Error) -> Error {
+-        #[cfg(not(windows))]
++        #[cfg(not(any(windows, target_os = "wasi")))]
+         if e == platform::Error::EEXIST {
+             return Error::MultipleHandlers;
+         }
+diff -ruN a/src/platform/mod.rs b/src/platform/mod.rs
+--- a/src/platform/mod.rs
++++ b/src/platform/mod.rs
+@@ -13,8 +13,14 @@
+ #[cfg(windows)]
+ mod windows;
+ 
++#[cfg(target_os = "wasi")]
++mod wasi;
++
+ #[cfg(unix)]
+ pub use self::unix::*;
+ 
+ #[cfg(windows)]
+ pub use self::windows::*;
++
++#[cfg(target_os = "wasi")]
++pub use self::wasi::*;
+diff -ruN a/src/platform/wasi/mod.rs b/src/platform/wasi/mod.rs
+--- a/src/platform/wasi/mod.rs
++++ b/src/platform/wasi/mod.rs
+@@ -0,0 +1,24 @@
++// WASI: a program has no signal handlers (the runner's default actions are a signal's), so no Ctrl-C comes to the
++// handler's thread, which waits for one forever.
++
++use std::io;
++
++/// Platform specific error type
++pub type Error = io::Error;
++
++/// Platform specific signal type
++pub type Signal = i32;
++
++/// Register os signal handler (none on WASI).
++#[inline]
++pub unsafe fn init_os_handler(_overwrite: bool) -> Result<(), Error> {
++    Ok(())
++}
++
++/// Blocks until a Ctrl-C signal is received: never on WASI.
++#[inline]
++pub unsafe fn block_ctrl_c() -> Result<(), Error> {
++    loop {
++        std::thread::park();
++    }
++}

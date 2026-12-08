@@ -1,0 +1,32 @@
+diff -ruN a/src/sys.rs b/src/sys.rs
+--- a/src/sys.rs
++++ b/src/sys.rs
+@@ -143,6 +143,10 @@
+ 
+     #[inline]
+     fn home_dir(&self) -> Option<PathBuf> {
++        // WASI: std's home_dir has none there; $HOME, as std's on Unix.
++        #[cfg(target_os = "wasi")]
++        return std::env::var_os("HOME").map(PathBuf::from);
++        #[cfg(not(target_os = "wasi"))]
+         #[allow(clippy::disallowed_methods)] // ok, sys implementation
+         #[allow(deprecated)] // only deprecated <1.85
+         std::env::home_dir()
+@@ -150,6 +154,17 @@
+ 
+     #[inline]
+     fn env_split_paths(&self, paths: &OsStr) -> Vec<PathBuf> {
++        // WASI: std's split_paths is a panic there; its paths are Unix's, `:` between.
++        #[cfg(target_os = "wasi")]
++        {
++            use std::os::wasi::ffi::OsStrExt;
++            return paths
++                .as_bytes()
++                .split(|b| *b == b':')
++                .map(|p| PathBuf::from(OsStr::from_bytes(p)))
++                .collect();
++        }
++        #[cfg(not(target_os = "wasi"))]
+         #[allow(clippy::disallowed_methods)] // ok, sys implementation
+         std::env::split_paths(paths).collect()
+     }

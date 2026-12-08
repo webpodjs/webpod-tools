@@ -1,5 +1,5 @@
 // licenses/THIRD-PARTY.md of a Rust tool: the crates its wasm32-wasip1 build links (cargo metadata's resolve, with the
-// features of the build) and their license files' texts.
+// features of the build; RUST_NOTICE_PLATFORM: another target's, wasm32-wasip1-threads) and their license files' texts.
 //   node rust-notice.mjs <source dir> <out file> [cargo build's feature arguments...]
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 
 const [dir, outFile, ...features] = process.argv.slice(2);
 const cargo = (process.env.CARGO ?? "cargo").split(" ");
-const meta = JSON.parse(execFileSync(cargo[0], [...cargo.slice(1), "metadata", "--format-version", "1", "--locked", "--filter-platform", "wasm32-wasip1", ...features], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28 }));
+const meta = JSON.parse(execFileSync(cargo[0], [...cargo.slice(1), "metadata", "--format-version", "1", "--locked", "--filter-platform", process.env.RUST_NOTICE_PLATFORM || "wasm32-wasip1", ...features], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28 }));
 const byId = new Map(meta.packages.map((p) => [p.id, p]));
 const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n]));
 // From the root package, the normal dependencies (not dev, not build: those run on the build machine).

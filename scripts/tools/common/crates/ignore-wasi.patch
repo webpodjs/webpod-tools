@@ -1,0 +1,61 @@
+diff -ruN a/src/gitignore.rs b/src/gitignore.rs
+--- a/src/gitignore.rs
++++ b/src/gitignore.rs
+@@ -700,6 +700,10 @@
+     // We're fine with using std::env::home_dir for now. Its bugs are, IMO,
+     // pretty minor corner cases.
+     #![allow(deprecated)]
++    // WASI: std's home_dir has none there; $HOME, as std's on Unix.
++    #[cfg(target_os = "wasi")]
++    return std::env::var_os("HOME").map(PathBuf::from);
++    #[cfg(not(target_os = "wasi"))]
+     std::env::home_dir()
+ }
+ 
+diff -ruN a/src/walk.rs b/src/walk.rs
+--- a/src/walk.rs
++++ b/src/walk.rs
+@@ -371,9 +371,20 @@
+         })
+     }
+ 
++    // WASI: the entry's path and type, as on Windows without its metadata
++    // (no inode number: std's is not stable there).
++    #[cfg(target_os = "wasi")]
++    fn from_entry_os(
++        depth: usize,
++        ent: &fs::DirEntry,
++        ty: fs::FileType,
++    ) -> Result<DirEntryRaw, Error> {
++        Ok(DirEntryRaw { path: ent.path(), ty, follow_link: false, depth })
++    }
++
+     // Placeholder implementation to allow compiling on non-standard platforms
+     // (e.g. wasm32).
+-    #[cfg(not(any(windows, unix)))]
++    #[cfg(not(any(windows, unix, target_os = "wasi")))]
+     fn from_entry_os(
+         depth: usize,
+         ent: &fs::DirEntry,
+@@ -421,9 +432,20 @@
+         })
+     }
+ 
++    #[cfg(target_os = "wasi")]
++    fn from_path(
++        depth: usize,
++        pb: PathBuf,
++        link: bool,
++    ) -> Result<DirEntryRaw, Error> {
++        let md = fs::metadata(&pb)
++            .map_err(|err| Error::Io(err).with_depth(depth).with_path(&pb))?;
++        Ok(DirEntryRaw { path: pb, ty: md.file_type(), follow_link: link, depth })
++    }
++
+     // Placeholder implementation to allow compiling on non-standard platforms
+     // (e.g. wasm32).
+-    #[cfg(not(any(windows, unix)))]
++    #[cfg(not(any(windows, unix, target_os = "wasi")))]
+     fn from_path(
+         depth: usize,
+         pb: PathBuf,

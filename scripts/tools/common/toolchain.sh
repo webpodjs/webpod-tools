@@ -170,6 +170,37 @@ setup_rust() {
   export CARGO CC_wasm32_wasip1 AR_wasm32_wasip1 CFLAGS_wasm32_wasip1 CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS
 }
 
+# After setup_common_threads, Rust for wasm32-wasip1-threads (std's threads are wasi-threads: the module imports its
+# shared memory and wasi.thread-spawn, docs/design/wasix-lite.md §2.4), as setup_rust for wasm32-wasip1: the target,
+# the C compiler of crates' C parts (pthreads), and RUSTFLAGS with the threads build of the crt.
+setup_rust_threads() {
+  rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32-wasip1-threads >/dev/null 2>&1 || rustup target add wasm32-wasip1-threads --toolchain "$RUST_TOOLCHAIN" >/dev/null || die "no Rust $RUST_TOOLCHAIN with wasm32-wasip1-threads"
+  CARGO="cargo +$RUST_TOOLCHAIN"
+  CC_wasm32_wasip1_threads=$WASI_SDK/bin/clang
+  AR_wasm32_wasip1_threads=$WASI_AR
+  CFLAGS_wasm32_wasip1_threads="--target=wasm32-wasip1-threads --sysroot=$WASI_SDK/share/wasi-sysroot -pthread -ffile-prefix-map=$WORK=/build"
+  CARGO_TARGET_WASM32_WASIP1_THREADS_RUSTFLAGS="-C link-arg=$CRT_CWD_THREADS -C strip=symbols --remap-path-prefix=$WORK=/build --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+  export CARGO CC_wasm32_wasip1_threads AR_wasm32_wasip1_threads CFLAGS_wasm32_wasip1_threads CARGO_TARGET_WASM32_WASIP1_THREADS_RUSTFLAGS
+}
+
+# vendor_crates <workspace> <crate>@<version>:<sha256>...: after cargo fetch, each crate of crates.io (the lockfile's
+# version, its checksum there) as <workspace>/vendor/<crate> with common/crates/<crate>-wasi.patch (what WASI needs that
+# upstream has not), in the workspace's [patch.crates-io] and its lockfile.
+vendor_crates() {
+  w=$1 && shift
+  printf '\n[patch.crates-io]\n' >> "$w/Cargo.toml"
+  p=
+  for c in "$@"; do
+    n=${c%%@*} && v=${c#*@} && s=${v#*:} && v=${v%%:*}
+    unpack "https://static.crates.io/crates/$n/$n-$v.crate" "$s" "$n-$v.crate" "$w/vendor/$n"
+    patch -s -d "$w/vendor/$n" -p1 < "$TOOLS/common/crates/$n-wasi.patch"
+    printf '%s = { path = "vendor/%s" }\n' "$n" "$n" >> "$w/Cargo.toml"
+    p="$p -p $n"
+  done
+  # shellcheck disable=SC2086
+  (cd "$w" && $CARGO update --offline $p)
+}
+
 # wasmtime on PATH (WASMTIME: its path).
 setup_wasmtime() {
   case $(uname -m) in x86_64) a=x86_64 s=$WASMTIME_SHA256_x86_64;; aarch64 | arm64) a=aarch64 s=$WASMTIME_SHA256_aarch64;; *) die "no wasmtime for $(uname -m)";; esac

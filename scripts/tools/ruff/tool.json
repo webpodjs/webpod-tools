@@ -1,0 +1,39 @@
+{
+  "name": "ruff",
+  "version": "0.17.6",
+  "revision": 1,
+  "title": "Ruff",
+  "summary": "an extremely fast Python linter and code formatter, and its language server",
+  "license": "MIT",
+  "homepage": "https://github.com/astral-sh/ruff",
+  "rust": true,
+  "source": {
+    "git": "https://github.com/astral-sh/ruff",
+    "tag": "0.17.6",
+    "commit": "a7ba68b4919e56b6af949a42b2da38fe4eec67a9"
+  },
+  "notes": [
+    "Built as upstream's release binaries are (cargo's release profile), for wasm32-wasip1-threads: Rust's std threads are wasi-threads (a Worker each on the process's shared memory, docs/design/wasix-lite.md in webpodjs/webpod), which `ruff server` (the language server editors start: the Ruff extension's `ruff.path`) and the checks of many files use.",
+    "Upstream's code takes `target_arch = \"wasm32\"` for its playground's browser build (wasm-bindgen, no file system): on WASI that left out its operating system's file system, file walks and rayon. `wasi.patch` makes those conditions the browser build's alone (`not(target_os = \"wasi\")`), gives the cache's file permissions an answer where there are neither Unix's nor Windows' (WASI's read-only bit), and has ruff's panic hook print a panic's message where a panic aborts (wasm: no unwinding), which natively it keeps for the report after the unwinding (`error: Panicked while linting`, then the next files): there a bug ends the process (SIGABRT), its message on stderr.",
+    "Crates of its lockfile whose code has no WASI are built with a patch each (webpod-tools' `scripts/tools/common/crates`): ignore's parallel walk of a project's files (the checks of a directory, the server's discovery of its settings files) had directory entries for Unix and Windows alone, each entry an error \"unsupported platform\" elsewhere (WASI's: the entry's path and file type, no inode number), and its global gitignore no home directory; filetime's times of a file (the cache's keys) were a panic on wasm (WASI's: its filestat's); the home directory of etcetera (the user's configuration, `~/.config/ruff`) and of dirs (`~` in settings' paths) was none (WASI's: `$HOME`, as on Unix).",
+    "`ruff server` speaks LSP on stdin and stdout, as natively: diagnostics, quick fixes, formatting, hover on noqa codes, its settings (`ruff.toml`, `pyproject.toml`, the editor's).",
+    "`--watch` polls its files every 30 seconds (notify's watcher where there are no file system notifications, WASI's): a change is checked up to 30 s after it. Paths are the host process's view of the pod's files; the cache (`.ruff_cache`) is in the project as natively.",
+    "Its checks of many files run on one thread of rayon's unless `RAYON_NUM_THREADS` says more: WASI has no number of CPUs (std's `available_parallelism` is an error there).",
+    "It runs on webpod's host only (abi wasix-lite: host mode's runner of WASI with threads; it imports no WASIX call): in the guest, or on a host without threads, a `ruff` of the image's later on PATH runs instead (`pip install ruff` there), else the command exits 127."
+  ],
+  "webpod": {
+    "abi": "wasix-lite",
+    "commands": {
+      "ruff": {
+        "wasm": "bin/ruff.wasm",
+        "cwd": "chdir"
+      }
+    },
+    "needs": {
+      "stdin": true,
+      "threads": true
+    },
+    "guestRun": "path",
+    "memoryMB": 128
+  }
+}

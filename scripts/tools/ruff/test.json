@@ -1,0 +1,268 @@
+{
+  "files": {
+    "pyproject.toml": "[project]\nname = \"demo\"\nversion = \"0.1.0\"\n\n[tool.ruff]\nline-length = 88\n\n[tool.ruff.lint]\nselect = [\"E\", \"F\", \"I\", \"UP\", \"B\"]\n",
+    "app/__init__.py": "",
+    "app/main.py": "import sys\nimport os\nfrom typing import List\n\n\ndef add( a,b ):\n    return a+b\n\nimport json  # noqa: F401\n\n\ndef items(xs: List[int]) -> List[int]:\n    return [x for x in xs if x == None]\n\n\nprint(undefined_name, add(1, 2))\n",
+    "app/util.py": "def f(d={}):\n    try:\n        pass\n    except:\n        pass\n    return d\n",
+    "app/clean.py": "def ok(x: int) -> int:\n    return x + 1\n",
+    "app/models.py": "class A(object):\n    def __init__(self):\n        super(A, self).__init__()\n",
+    "app/fmt.py": "x = {  'a':37,'b':42,\n'c':927}\ny = 'hello ''world'\nz = 'hello '+'world'\n",
+    "scripts/tool.py": "import os, sys\n\nif True :\n    print('%s' % sys.argv)\n",
+    "lsp.cjs": "// ruff server as an editor runs it (the Ruff extension's ruff.path): LSP over its stdin and stdout. What each request\n// answers, in order: initialize, the diagnostics of an open document (pulled), quick fixes, formatting, a range's\n// formatting, hover on a noqa code, an edit and its diagnostics again, shutdown and exit.\nconst cp = require(\"child_process\"), fs = require(\"fs\"), path = require(\"path\");\nconst p = cp.spawn(\"ruff\", [\"server\"], { stdio: [\"pipe\", \"pipe\", \"pipe\"] });\nlet buf = Buffer.alloc(0), id = 0, err = \"\", done = false;\nconst waits = new Map();\nconst send = (m) => { const b = Buffer.from(JSON.stringify({ jsonrpc: \"2.0\", ...m })); p.stdin.write(\"Content-Length: \" + b.length + \"\\r\\n\\r\\n\"); p.stdin.write(b); };\nconst request = (method, params) => new Promise((res) => { const i = ++id; waits.set(i, res); send({ id: i, method, params }); });\np.stdout.on(\"data\", (d) => {\n  buf = Buffer.concat([buf, d]);\n  for (;;) {\n    const h = buf.indexOf(\"\\r\\n\\r\\n\");\n    if (h < 0) return;\n    const len = Number(/Content-Length: (\\d+)/i.exec(buf.subarray(0, h).toString())[1]);\n    if (buf.length < h + 4 + len) return;\n    const m = JSON.parse(buf.subarray(h + 4, h + 4 + len).toString());\n    buf = buf.subarray(h + 4 + len);\n    if (m.id !== undefined && m.method === undefined && waits.has(m.id)) { waits.get(m.id)(m); waits.delete(m.id); }\n    else if (m.method && m.id !== undefined) send({ id: m.id, result: m.method === \"workspace/configuration\" ? m.params.items.map(() => null) : null });\n  }\n});\np.stderr.on(\"data\", (d) => (err += d));\np.on(\"exit\", (code) => { if (!done) { console.log(\"server exited early\", code, err); process.exit(1); } });\nconst diags = (r) => (r.result?.items ?? []).map((d) => d.code + \"@\" + d.range.start.line + \":\" + d.range.start.character).sort().join(\" \");\n(async () => {\n  const file = path.resolve(\"app/main.py\"), uri = \"file://\" + file, text = fs.readFileSync(file, \"utf8\");\n  const init = await request(\"initialize\", { processId: null, rootUri: \"file://\" + process.cwd(), workspaceFolders: [{ uri: \"file://\" + process.cwd(), name: \"w\" }], capabilities: { textDocument: { diagnostic: {}, formatting: {}, rangeFormatting: {}, hover: { contentFormat: [\"markdown\"] }, codeAction: { codeActionLiteralSupport: { codeActionKind: { valueSet: [\"quickfix\", \"source.fixAll\", \"source.organizeImports\"] } } } }, workspace: { configuration: true } }, initializationOptions: {} });\n  console.log(\"initialize\", init.result.serverInfo.name, Object.keys(init.result.capabilities).sort().join(\",\"));\n  send({ method: \"initialized\", params: {} });\n  send({ method: \"textDocument/didOpen\", params: { textDocument: { uri, languageId: \"python\", version: 1, text } } });\n  const d1 = await request(\"textDocument/diagnostic\", { textDocument: { uri } });\n  console.log(\"diagnostics\", diags(d1));\n  const actions = await request(\"textDocument/codeAction\", { textDocument: { uri }, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 10 } }, context: { diagnostics: d1.result.items.filter((d) => d.range.start.line === 0) } });\n  console.log(\"code actions\", (actions.result ?? []).map((a) => a.kind + \" \" + a.title).sort().join(\" | \"));\n  const fmt = await request(\"textDocument/formatting\", { textDocument: { uri }, options: { tabSize: 4, insertSpaces: true } });\n  console.log(\"formatting\", JSON.stringify((fmt.result ?? []).map((e) => [e.range.start.line, e.range.end.line, e.newText])));\n  const range = await request(\"textDocument/rangeFormatting\", { textDocument: { uri }, range: { start: { line: 5, character: 0 }, end: { line: 7, character: 0 } }, options: { tabSize: 4, insertSpaces: true } });\n  console.log(\"range formatting\", JSON.stringify((range.result ?? []).map((e) => e.newText)));\n  const lines = text.split(\"\\n\"), noqa = lines.findIndex((l) => l.includes(\"# noqa\"));\n  const hover = await request(\"textDocument/hover\", { textDocument: { uri }, position: { line: noqa, character: lines[noqa].indexOf(\"F401\") + 1 } });\n  console.log(\"hover\", JSON.stringify(String(hover.result?.contents?.value ?? hover.result?.contents ?? \"\").split(\"\\n\")[0]));\n  send({ method: \"textDocument/didChange\", params: { textDocument: { uri, version: 2 }, contentChanges: [{ text: \"import os\\n\\nprint(os.getcwd())\\n\" }] } });\n  console.log(\"after an edit\", diags(await request(\"textDocument/diagnostic\", { textDocument: { uri } })) || \"(none)\");\n  done = true;\n  await request(\"shutdown\", null);\n  send({ method: \"exit\" });\n  p.on(\"close\", (code) => console.log(\"exit\", code));\n})();\n",
+    "watch.cjs": "// ruff check --watch as a terminal runs it: its first run, then the one after the file changed (WASI has no file system\n// notifications: there its watcher polls, every 30 s), as it printed them (the clear-screen sequences and the times of\n// its notices left out).\nconst cp = require(\"child_process\"), fs = require(\"fs\");\nconst p = cp.spawn(\"ruff\", [\"check\", \"--watch\", \"--no-cache\", \"--output-format\", \"concise\", \"app/util.py\"], { stdio: [\"ignore\", \"pipe\", \"pipe\"] });\nlet out = \"\", err = \"\";\np.stdout.on(\"data\", (d) => (out += d));\np.stderr.on(\"data\", (d) => (err += d));\nconst clean = (s) => s.replace(/\\x1b\\[[0-9;]*[A-Za-z]|\\x1bc/g, \"\").replace(/^\\[[^\\]\\n]*\\] /gm, \"\");\n// What n runs printed (a notice \"Found <k> errors\", then its k diagnostics), or null before they all have; what a\n// further run printed is left out (an editor's write can be more than one event to inotify).\nconst runs = (n) => {\n  const lines = clean(out).split(/(?<=\\n)/);\n  let i = 0, seen = 0;\n  for (; i < lines.length && seen < n; i++) {\n    const m = /^Found (\\d+) errors?\\. Watching for file changes\\.\\n$/.exec(lines[i]);\n    if (!m) continue;\n    let k = Number(m[1]);\n    for (i++; i < lines.length && k; i++) if (/^\\S+:\\d+:\\d+: /.test(lines[i])) k--;\n    if (k) return null;\n    seen++;\n    i--;\n  }\n  return seen === n ? lines.slice(0, i).join(\"\") : null;\n};\nconst until = (n, ms) => new Promise((ok, no) => {\n  const t0 = Date.now();\n  const k = setInterval(() => { const r = runs(n); if (r !== null) { clearInterval(k); ok(r); } else if (Date.now() - t0 > ms) { clearInterval(k); no(new Error(\"no run \" + n + \": \" + JSON.stringify(clean(out) + err))); } }, 50);\n});\n(async () => {\n  await until(1, 60000);\n  // (its new content at once, an editor's way: another file renamed onto it; a modification time of its own, a second\n  // later)\n  await new Promise((ok) => setTimeout(ok, 1100));\n  fs.writeFileSync(\"util.py.new\", \"def f(d={}):\\n    return d\\n\");\n  fs.renameSync(\"util.py.new\", \"app/util.py\");\n  const text = await until(2, 90000);\n  p.kill();\n  process.stdout.write(text + (err ? \"--- stderr\\n\" + err : \"\"));\n})().catch((e) => { console.log(e.message); p.kill(); process.exit(1); });\n"
+  },
+  "cases": [
+    {
+      "name": "version",
+      "cmd": [
+        "ruff",
+        "--version"
+      ]
+    },
+    {
+      "name": "check",
+      "cmd": [
+        "ruff",
+        "check",
+        "--no-cache",
+        "--output-format",
+        "concise",
+        "."
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-full",
+      "cmd": [
+        "ruff",
+        "check",
+        "--no-cache",
+        "--output-format",
+        "full",
+        "app/main.py"
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-json",
+      "cmd": [
+        "ruff",
+        "check",
+        "--no-cache",
+        "--output-format",
+        "json",
+        "app/util.py"
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-statistics",
+      "cmd": [
+        "ruff",
+        "check",
+        "--no-cache",
+        "--statistics",
+        "."
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-fix-diff",
+      "cmd": [
+        "ruff",
+        "check",
+        "--no-cache",
+        "--fix",
+        "--diff",
+        "app/main.py"
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-fix",
+      "cmd": [
+        "ruff",
+        "check",
+        "--no-cache",
+        "--fix",
+        "--unsafe-fixes",
+        "--output-format",
+        "concise",
+        "."
+      ],
+      "verify": [
+        [
+          "ruff",
+          "check",
+          "--no-cache",
+          "--exit-zero",
+          "--output-format",
+          "concise",
+          "."
+        ]
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-cache",
+      "before": [
+        [
+          "ruff",
+          "check",
+          "--exit-zero",
+          "--output-format",
+          "concise",
+          "."
+        ]
+      ],
+      "cmd": [
+        "ruff",
+        "check",
+        "--output-format",
+        "concise",
+        "."
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-select",
+      "cmd": [
+        "ruff",
+        "check",
+        "--no-cache",
+        "--select",
+        "ALL",
+        "--ignore",
+        "D,ANN,INP,T20",
+        "--output-format",
+        "concise",
+        "app/fmt.py",
+        "scripts"
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-stdin",
+      "cmd": [
+        "ruff",
+        "check",
+        "--no-cache",
+        "--stdin-filename",
+        "x.py",
+        "--output-format",
+        "concise",
+        "-"
+      ],
+      "stdin": "import os\nprint(undefined)\n",
+      "code": 1
+    },
+    {
+      "name": "check-user-config",
+      "extra": {
+        "pyproject.toml": "[project]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+        "home/.config/ruff/ruff.toml": "extend = \"~/shared/base.toml\"\nline-length = 60\n\n[lint]\nselect = [\"E\", \"F\"]\n",
+        "home/shared/base.toml": "[lint]\nextend-select = [\"UP\"]\n"
+      },
+      "env": {
+        "HOME": "${dir}/home"
+      },
+      "cmd": [
+        "ruff",
+        "check",
+        "--no-cache",
+        "--output-format",
+        "concise",
+        "app"
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-watch",
+      "cmd": [
+        "node",
+        "watch.cjs"
+      ]
+    },
+    {
+      "name": "format-diff",
+      "cmd": [
+        "ruff",
+        "format",
+        "--no-cache",
+        "--diff",
+        "."
+      ],
+      "code": 1
+    },
+    {
+      "name": "format-check",
+      "cmd": [
+        "ruff",
+        "format",
+        "--no-cache",
+        "--check",
+        "."
+      ],
+      "code": 1
+    },
+    {
+      "name": "format",
+      "cmd": [
+        "ruff",
+        "format",
+        "--no-cache",
+        "."
+      ],
+      "verify": [
+        [
+          "ruff",
+          "format",
+          "--no-cache",
+          "--check",
+          "."
+        ]
+      ]
+    },
+    {
+      "name": "format-stdin",
+      "cmd": [
+        "ruff",
+        "format",
+        "--stdin-filename",
+        "x.py",
+        "-"
+      ],
+      "stdin": "x = {  'a':37,'b':42}\n"
+    },
+    {
+      "name": "rule",
+      "cmd": [
+        "ruff",
+        "rule",
+        "F401"
+      ]
+    },
+    {
+      "name": "linter",
+      "cmd": [
+        "ruff",
+        "linter"
+      ]
+    },
+    {
+      "name": "config",
+      "cmd": [
+        "ruff",
+        "config",
+        "lint.select"
+      ]
+    },
+    {
+      "name": "server",
+      "cmd": [
+        "node",
+        "lsp.cjs"
+      ]
+    }
+  ]
+}

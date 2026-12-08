@@ -1,0 +1,190 @@
+{
+  "files": {
+    "pyproject.toml": "[project]\nname = \"demo\"\nversion = \"0.1.0\"\nrequires-python = \">=3.12\"\n\n[tool.ty.rules]\npossibly-unresolved-reference = \"warn\"\n",
+    "app/__init__.py": "",
+    "app/util.py": "def add(a: int, b: int) -> int:\n    return a + b\n\n\ndef maybe(flag: bool) -> int | None:\n    return 1 if flag else None\n",
+    "app/main.py": "import os\n\nimport nonexistent\nfrom thirdparty import greet\n\nfrom app import util\nfrom app.util import add, maybe\n\n\ndef f(x: int) -> str:\n    return x\n\n\nreveal_type(add(1, 2))\nprint(greet(\"a\") + 1)\nitems: list[int] = [\"a\"]\nn = maybe(True)\nprint(n + 1)\nprint(util.ad)\nprint(os.path.join(\"a\", 1))\n",
+    "app/clean.py": "from app.util import add\n\n\ndef total(xs: list[int]) -> int:\n    return sum(add(x, 1) for x in xs)\n",
+    "app/old.py": "def first(xs: list[int]) -> int | None:\n    match xs:\n        case [x, *_]:\n            return x\n        case _:\n            return None\n",
+    ".venv/pyvenv.cfg": "home = /tmp\ninclude-system-site-packages = false\nversion = 3.12.3\n",
+    ".venv/lib/python3.12/site-packages/thirdparty/__init__.py": "def greet(name: str) -> str:\n    return \"hi \" + name\n",
+    "lsp.cjs": "// ty server as an editor runs it (the ty extension's ty.path): LSP over its stdin and stdout. What each request answers,\n// in order: initialize, the diagnostics of an open document (pulled), hover, go to definition, completions, inlay\n// hints, an edit and its diagnostics again, shutdown and exit.\nconst cp = require(\"child_process\"), fs = require(\"fs\"), path = require(\"path\");\nconst p = cp.spawn(\"ty\", [\"server\"], { stdio: [\"pipe\", \"pipe\", \"pipe\"] });\nlet buf = Buffer.alloc(0), id = 0, err = \"\", done = false;\nconst waits = new Map();\nconst send = (m) => { const b = Buffer.from(JSON.stringify({ jsonrpc: \"2.0\", ...m })); p.stdin.write(\"Content-Length: \" + b.length + \"\\r\\n\\r\\n\"); p.stdin.write(b); };\nconst request = (method, params) => new Promise((res) => { const i = ++id; waits.set(i, res); send({ id: i, method, params }); });\np.stdout.on(\"data\", (d) => {\n  buf = Buffer.concat([buf, d]);\n  for (;;) {\n    const h = buf.indexOf(\"\\r\\n\\r\\n\");\n    if (h < 0) return;\n    const len = Number(/Content-Length: (\\d+)/i.exec(buf.subarray(0, h).toString())[1]);\n    if (buf.length < h + 4 + len) return;\n    const m = JSON.parse(buf.subarray(h + 4, h + 4 + len).toString());\n    buf = buf.subarray(h + 4 + len);\n    if (m.id !== undefined && m.method === undefined && waits.has(m.id)) { waits.get(m.id)(m); waits.delete(m.id); }\n    // (the server's requests: its settings, none of the editor's; capability registrations and progress taken)\n    else if (m.method && m.id !== undefined) send({ id: m.id, result: m.method === \"workspace/configuration\" ? m.params.items.map(() => null) : null });\n  }\n});\np.stderr.on(\"data\", (d) => (err += d));\np.on(\"exit\", (code) => { if (!done) { console.log(\"server exited early\", code, err); process.exit(1); } });\nconst diags = (r) => (r.result?.items ?? []).map((d) => d.code + \"@\" + d.range.start.line + \":\" + d.range.start.character).sort().join(\" \");\n(async () => {\n  const file = path.resolve(\"app/main.py\"), uri = \"file://\" + file, text = fs.readFileSync(file, \"utf8\");\n  const root = \"file://\" + process.cwd();\n  const init = await request(\"initialize\", { processId: null, rootUri: root, workspaceFolders: [{ uri: root, name: \"w\" }], capabilities: { textDocument: { diagnostic: {}, hover: { contentFormat: [\"markdown\"] }, definition: {}, completion: { completionItem: { snippetSupport: false } }, inlayHint: {} }, workspace: { configuration: true } }, initializationOptions: {} });\n  console.log(\"initialize\", init.result.serverInfo?.name, Object.keys(init.result.capabilities).sort().join(\",\"));\n  send({ method: \"initialized\", params: {} });\n  send({ method: \"textDocument/didOpen\", params: { textDocument: { uri, languageId: \"python\", version: 1, text } } });\n  const d1 = await request(\"textDocument/diagnostic\", { textDocument: { uri } });\n  console.log(\"diagnostics\", diags(d1));\n  const lines = text.split(\"\\n\"), at = (s) => { const l = lines.findIndex((x) => x.includes(s)); return { line: l, character: lines[l].indexOf(s) }; };\n  const hover = await request(\"textDocument/hover\", { textDocument: { uri }, position: at(\"add(1, 2)\") });\n  console.log(\"hover\", JSON.stringify(hover.result?.contents));\n  const def = await request(\"textDocument/definition\", { textDocument: { uri }, position: at(\"add(1, 2)\") });\n  console.log(\"definition\", JSON.stringify((Array.isArray(def.result) ? def.result : [def.result]).map((l) => [(l.uri ?? l.targetUri).replace(root, \".\"), l.range ?? l.targetSelectionRange])));\n  const pos = at(\"util.ad\");\n  const comp = await request(\"textDocument/completion\", { textDocument: { uri }, position: { line: pos.line, character: pos.character + \"util.ad\".length } });\n  console.log(\"completion\", ((comp.result?.items ?? comp.result) || []).map((c) => c.label).slice(0, 10).join(\" \"));\n  const hints = await request(\"textDocument/inlayHint\", { textDocument: { uri }, range: { start: { line: 0, character: 0 }, end: { line: lines.length, character: 0 } } });\n  console.log(\"inlay hints\", (hints.result ?? []).map((h) => h.position.line + \":\" + h.position.character + (typeof h.label === \"string\" ? h.label : h.label.map((x) => x.value).join(\"\"))).join(\" \"));\n  // (the bad return fixed)\n  send({ method: \"textDocument/didChange\", params: { textDocument: { uri, version: 2 }, contentChanges: [{ text: text.replace(\"return x\\n\", \"return str(x)\\n\") }] } });\n  const d2 = await request(\"textDocument/diagnostic\", { textDocument: { uri } });\n  console.log(\"diagnostics after the edit\", diags(d2));\n  await request(\"shutdown\", null);\n  done = true;\n  send({ method: \"exit\" });\n  p.on(\"exit\", (code) => console.log(\"exit\", code));\n})();\n",
+    "watch.cjs": "// ty check --watch as a terminal runs it: its first check, then the one after the file changed (WASI has no file system\n// notifications: there its watcher polls, every 30 s), as it printed them (its clear-screen sequences left out).\nconst cp = require(\"child_process\"), fs = require(\"fs\");\nconst p = cp.spawn(\"ty\", [\"check\", \"--watch\", \"--output-format\", \"concise\", \"app/util.py\"], { stdio: [\"ignore\", \"pipe\", \"pipe\"] });\nlet out = \"\", err = \"\";\np.stdout.on(\"data\", (d) => (out += d));\np.stderr.on(\"data\", (d) => (err += d));\n// What n checks printed (each ends with its summary line), or null before they have; a further one's left out (an\n// editor's write can be more than one event to inotify).\nconst clean = (s) => s.replace(/\\x1b\\[[0-9;]*[A-Za-z]|\\x1bc/g, \"\");\nconst checks = (n) => {\n  const lines = clean(out).split(/(?<=\\n)/);\n  let seen = 0, i = 0;\n  for (; i < lines.length && seen < n; i++) if (/^(All checks passed!|Found \\d+ diagnostics?)\\n$/.test(lines[i])) seen++;\n  return seen === n ? lines.slice(0, i).join(\"\") : null;\n};\nconst until = (n, ms) => new Promise((ok, no) => {\n  const t0 = Date.now();\n  const k = setInterval(() => { const r = checks(n); if (r !== null) { clearInterval(k); ok(r); } else if (Date.now() - t0 > ms) { clearInterval(k); no(new Error(\"no check \" + n + \": \" + JSON.stringify(out + err))); } }, 50);\n});\n(async () => {\n  await until(1, 60000);\n  // (its new content at once, an editor's way: another file renamed onto it; a modification time of its own, a second\n  // later)\n  await new Promise((ok) => setTimeout(ok, 1100));\n  fs.writeFileSync(\"util.py.new\", \"def add(a: int, b: int) -> int:\\n    return a + b + \\\"\\\"\\n\");\n  fs.renameSync(\"util.py.new\", \"app/util.py\");\n  const text = await until(2, 90000);\n  p.kill();\n  process.stdout.write(text);\n})().catch((e) => { console.log(e.message); p.kill(); process.exit(1); });\n",
+    "app/usesext.py": "from typing import reveal_type\n\nimport extmod\n\nreveal_type(extmod.VALUE)\n"
+  },
+  "cases": [
+    {
+      "name": "version",
+      "cmd": [
+        "ty",
+        "--version"
+      ]
+    },
+    {
+      "name": "check",
+      "cmd": [
+        "ty",
+        "check"
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-concise",
+      "cmd": [
+        "ty",
+        "check",
+        "--output-format",
+        "concise"
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-file",
+      "cmd": [
+        "ty",
+        "check",
+        "app/clean.py"
+      ]
+    },
+    {
+      "name": "check-gitlab",
+      "cmd": [
+        "ty",
+        "check",
+        "--output-format",
+        "gitlab",
+        "app/main.py"
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-python-version",
+      "cmd": [
+        "ty",
+        "check",
+        "--output-format",
+        "concise",
+        "--python-version",
+        "3.9",
+        "app/old.py",
+        "app/util.py"
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-rules",
+      "cmd": [
+        "ty",
+        "check",
+        "--output-format",
+        "concise",
+        "--ignore",
+        "import-not-found",
+        "--warn",
+        "invalid-explicit-return",
+        "--error",
+        "undefined-reveal"
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-exit-zero",
+      "cmd": [
+        "ty",
+        "check",
+        "--output-format",
+        "concise",
+        "--exit-zero"
+      ]
+    },
+    {
+      "name": "check-add-ignore",
+      "cmd": [
+        "ty",
+        "check",
+        "--output-format",
+        "concise",
+        "--add-ignore",
+        "app/main.py"
+      ],
+      "verify": [
+        [
+          "ty",
+          "check",
+          "--output-format",
+          "concise",
+          "app/main.py"
+        ]
+      ],
+      "code": 0
+    },
+    {
+      "name": "check-pythonpath",
+      "extra": {
+        "extra/extmod.py": "VALUE: int = 3\n"
+      },
+      "env": {
+        "PYTHONPATH": "${dir}/extra"
+      },
+      "cmd": [
+        "ty",
+        "check",
+        "--output-format",
+        "concise",
+        "app/usesext.py"
+      ]
+    },
+    {
+      "name": "check-user-config",
+      "extra": {
+        "home/.config/ty/ty.toml": "[rules]\nimport-not-found = \"ignore\"\nundefined-reveal = \"error\"\n"
+      },
+      "env": {
+        "HOME": "${dir}/home"
+      },
+      "cmd": [
+        "ty",
+        "check",
+        "--output-format",
+        "concise",
+        "app/main.py"
+      ],
+      "code": 1
+    },
+    {
+      "name": "check-path-python",
+      "extra": {
+        "solo/ty.toml": "[environment]\npython-version = \"3.12\"\n",
+        "solo/x.py": "import json\n\nprint(json.dumps({\"a\": 1}))\n"
+      },
+      "cwd": "solo",
+      "cmd": [
+        "ty",
+        "check",
+        "--output-format",
+        "concise"
+      ]
+    },
+    {
+      "name": "check-watch",
+      "cmd": [
+        "node",
+        "watch.cjs"
+      ]
+    },
+    {
+      "name": "version-command",
+      "cmd": [
+        "ty",
+        "version"
+      ]
+    },
+    {
+      "name": "server",
+      "cmd": [
+        "node",
+        "lsp.cjs"
+      ]
+    }
+  ]
+}

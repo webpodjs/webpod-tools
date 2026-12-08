@@ -1,0 +1,14 @@
+diff -ruN a/src/wasm.rs b/src/wasm.rs
+--- a/src/wasm.rs
++++ b/src/wasm.rs
+@@ -2,6 +2,10 @@
+ 
+ use std::path::PathBuf;
+ 
++// WASI: $HOME, as on Unix (a system without a user database).
++#[cfg(target_os = "wasi")]
++pub fn home_dir()         -> Option<PathBuf> { std::env::var_os("HOME").map(PathBuf::from) }
++#[cfg(not(target_os = "wasi"))]
+ pub fn home_dir()         -> Option<PathBuf> { None }
+ 
+ pub fn cache_dir()        -> Option<PathBuf> { None }

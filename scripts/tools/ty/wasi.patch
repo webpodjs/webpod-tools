@@ -1,0 +1,122 @@
+diff --git a/crates/ruff_db/Cargo.toml b/crates/ruff_db/Cargo.toml
+index 8a8ceed..c2fcbdd 100644
+--- a/crates/ruff_db/Cargo.toml
++++ b/crates/ruff_db/Cargo.toml
+@@ -53,10 +53,10 @@ url = { workspace = true, optional = true }
+ which = { workspace = true, optional = true }
+ zip = { workspace = true }
+ 
+-[target.'cfg(not(target_arch="wasm32"))'.dependencies]
++[target.'cfg(not(all(target_arch = "wasm32", not(target_os = "wasi"))))'.dependencies]
+ etcetera = { workspace = true, optional = true }
+ 
+-[target.'cfg(target_arch="wasm32")'.dependencies]
++[target.'cfg(all(target_arch = "wasm32", not(target_os = "wasi")))'.dependencies]
+ web-time = { workspace = true, default-features = false }
+ 
+ [dev-dependencies]
+diff --git a/crates/ruff_db/src/diagnostic/render/sarif.rs b/crates/ruff_db/src/diagnostic/render/sarif.rs
+index b9a6bf6..776b740 100644
+--- a/crates/ruff_db/src/diagnostic/render/sarif.rs
++++ b/crates/ruff_db/src/diagnostic/render/sarif.rs
+@@ -375,7 +375,7 @@ impl<'a> SarifResult<'a> {
+ 
+     fn uri(path: &str) -> String {
+         cfg_select! {
+-            target_arch = "wasm32" => format!("file://{path}"),
++            all(target_arch = "wasm32", not(target_os = "wasi")) => format!("file://{path}"),
+             _ => url::Url::from_file_path(path)
+                 .map_or_else(|()| format!("file://{path}"), |url| url.to_string()),
+         }
+diff --git a/crates/ruff_db/src/lib.rs b/crates/ruff_db/src/lib.rs
+index 00ee722..b6fb7b8 100644
+--- a/crates/ruff_db/src/lib.rs
++++ b/crates/ruff_db/src/lib.rs
+@@ -42,10 +42,10 @@ pub struct PythonFile<'db> {
+ // The Salsa heap is tracked separately.
+ impl get_size2::GetSize for PythonFile<'_> {}
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(not(all(target_arch = "wasm32", not(target_os = "wasi"))))]
+ pub use std::time::{Instant, SystemTime, SystemTimeError};
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
+ pub use web_time::{Instant, SystemTime, SystemTimeError};
+ 
+ pub type FxDashMap<K, V> = dashmap::DashMap<K, V, BuildHasherDefault<FxHasher>>;
+diff --git a/crates/ruff_db/src/panic.rs b/crates/ruff_db/src/panic.rs
+index 6d12e5b..dfc2a23 100644
+--- a/crates/ruff_db/src/panic.rs
++++ b/crates/ruff_db/src/panic.rs
+@@ -112,7 +112,8 @@ fn install_hook() {
+         let prev = std::panic::take_hook();
+         std::panic::set_hook(Box::new(move |info| {
+             let should_capture = CAPTURE_PANIC_INFO.with(Cell::get);
+-            if !should_capture {
++            // (where a panic aborts, wasm's, it unwinds to no wrapper that reports it: the previous hook's message)
++            if !should_capture || cfg!(panic = "abort") {
+                 return (*prev)(info);
+             }
+ 
+diff --git a/crates/ruff_db/src/system.rs b/crates/ruff_db/src/system.rs
+index 26e018e..57a2f17 100644
+--- a/crates/ruff_db/src/system.rs
++++ b/crates/ruff_db/src/system.rs
+@@ -368,12 +368,12 @@ impl DirectoryEntry {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(not(all(target_arch = "wasm32", not(target_os = "wasi"))))]
+ pub fn file_time_now() -> FileTime {
+     FileTime::now()
+ }
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
+ pub fn file_time_now() -> FileTime {
+     // Copied from FileTime::from_system_time()
+     let time = web_time::SystemTime::now();
+diff --git a/crates/ty_project/src/metadata/options.rs b/crates/ty_project/src/metadata/options.rs
+index da81739..cdf5a92 100644
+--- a/crates/ty_project/src/metadata/options.rs
++++ b/crates/ty_project/src/metadata/options.rs
+@@ -514,7 +514,12 @@ impl Options {
+         // as they should be checked before site-packages just like python
+         // interpreter does
+         if let Ok(python_path) = system.env_var(EnvVars::PYTHONPATH) {
+-            for path in std::env::split_paths(python_path.as_str()) {
++            // (WASI's std has no split_paths, a panic there: its paths are Unix's, `:` between)
++            #[cfg(target_os = "wasi")]
++            let paths = python_path.split(':').map(std::path::PathBuf::from);
++            #[cfg(not(target_os = "wasi"))]
++            let paths = std::env::split_paths(python_path.as_str());
++            for path in paths {
+                 let path = match SystemPathBuf::from_path_buf(path) {
+                     Ok(path) => path,
+                     Err(path) => {
+diff --git a/crates/ty_project/src/watch/watcher.rs b/crates/ty_project/src/watch/watcher.rs
+index ba016f5..bab5750 100644
+--- a/crates/ty_project/src/watch/watcher.rs
++++ b/crates/ty_project/src/watch/watcher.rs
+@@ -281,8 +281,17 @@ impl Debouncer {
+                         | MetadataKind::WriteTime
+                         | MetadataKind::Ownership
+                         | MetadataKind::Extended => {
+-                            // We're not interested in these metadata changes
+-                            return;
++                            // (WASI has no file system notifications: there notify's watcher polls, and a later
++                            // modification time is how a write shows, a change of the file's content elsewhere)
++                            if cfg!(target_os = "wasi") && metadata == MetadataKind::WriteTime {
++                                ChangeEvent::Changed {
++                                    path,
++                                    kind: ChangedKind::FileContent,
++                                }
++                            } else {
++                                // We're not interested in these metadata changes
++                                return;
++                            }
+                         }
+                     }
+                 }

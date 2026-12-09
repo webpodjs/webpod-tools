@@ -2,8 +2,8 @@ name: TypeScript wasip1
 # TypeScript 7.0.x's tsc for wasip1/wasm, @webpodjs/typescript-wasip1 (scripts/typescript-wasip1/build.sh): each tag
 # v7.0.* of microsoft/TypeScript that npm has no such version of yet (of ours or of TypeScript's own
 # @typescript/typescript-wasip1-wasm, which it publishes from 7.1 on), or the tag asked for, built unmodified, twice
-# to the same bytes, into an npm tarball kept as a workflow artifact. Publishing is by hand: npm publish of that
-# tarball (no token here).
+# to the same bytes, into an npm tarball kept as a workflow artifact. On main it is then staged for publishing (the
+# job publish: npm stage publish, npm's trusted publishing); a maintainer approves it with 2FA (npm stage approve).
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -75,3 +75,36 @@ jobs:
           name: typescript-wasip1-${{ matrix.tag }}
           path: out/
           if-no-files-found: error
+
+  publish:
+    needs: build
+    # Each tarball that built, staged for publishing (scripts/stage-publish.sh, npm's trusted publishing): a maintainer
+    # approves it with 2FA (npm stage list, npm stage approve <id>), which publishes it.
+    # Only main's runs (the schedule's, or by hand on main).
+    if: ${{ !cancelled() && needs.build.result != 'skipped' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment: npm
+    # npm's trusted publishing: npm stage publish exchanges the job's GitHub OIDC token (no npm token here); each
+    # package's trusted publisher names this workflow and the environment npm (scripts/trust.sh)
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # npm stage and trusted publishing's stage permission are newer than node 22's npm
+      - run: npm install -g npm@^11.15.0 && npm stage --help > /dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: typescript-wasip1-*
+          path: artifacts
+      - run: |
+          set -eu
+          # each build's own SHA256SUMS for its tarballs (one tag's package)
+          for d in artifacts/*/; do
+            set -- "$d"*.tgz
+            [ -f "$1" ] || continue
+            scripts/stage-publish.sh "$d"SHA256SUMS "$@"
+          done

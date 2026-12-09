@@ -1,6 +1,6 @@
 #!/bin/sh
 # Publishes reviewed tool packages (@webpodjs/tool-<name>, scripts/tools/README.md) to npm:
-#   scripts/tools/publish.sh [--dry-run] [--otp <code>] <SHA256SUMS> <tgz>...
+#   scripts/tools/publish.sh [--dry-run] [--otp <code> | --stage] <SHA256SUMS> <tgz>...
 # Each tarball must be the one built for npm: its sha256 is checked against its line in SHA256SUMS ("<sha256>  <file>",
 # as scripts/tools/build.sh writes it: main's build, which content-digest.mjs compares with the reviewed one), and its
 # package.json is an @webpodjs/tool-* package with a webpod manifest whose name and version match the file's name. Its
@@ -14,19 +14,27 @@
 # dist.integrity (its sha512) of each, waiting up to 5 minutes for a new package to show (npm takes a while). A version npm has already is not published again:
 # its shasum must be this tarball's, else it stops. --dry-run checks and runs npm publish --dry-run. npm's own login
 # (npm whoami) is the publisher's; this script reads no npm token (GH_TOKEN, if set, for GitHub's API).
+# --stage stages each one instead (npm stage publish: what the tools workflow does, through npm's trusted publishing,
+# GitHub's OIDC token, no npm token), for a maintainer to approve with 2FA (npm stage list, npm stage approve <id>),
+# which publishes it; a version staged already is skipped. Staging needs the package on npm, with a trusted publisher
+# that allows it (scripts/trust.sh): a new package's first version is published by hand, without --stage (--stage
+# skips it, saying so).
 set -eu
 dry=
 otp=
+stage=
 while [ $# -gt 0 ]; do
   case $1 in
     --dry-run) dry=--dry-run; shift ;;
     --otp) otp="--otp=$2"; shift 2 ;;
+    --stage) stage=1; shift ;;
     --) shift; break ;;
     -*) echo "unknown option $1" >&2; exit 2 ;;
     *) break ;;
   esac
 done
-[ $# -ge 2 ] || { echo "usage: $0 [--dry-run] [--otp <code>] <SHA256SUMS> <tgz>..." >&2; exit 2; }
+[ $# -ge 2 ] || { echo "usage: $0 [--dry-run] [--otp <code> | --stage] <SHA256SUMS> <tgz>..." >&2; exit 2; }
+[ -z "$stage" ] || [ -z "$otp" ] || { echo "--stage needs no --otp (staging asks for no 2FA; approving does)" >&2; exit 2; }
 sums=$1
 shift
 [ -f "$sums" ] || { echo "no $sums" >&2; exit 2; }
@@ -34,7 +42,8 @@ sha() { { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1; }
 sha1() { { sha1sum "$1" 2>/dev/null || shasum -a 1 "$1"; } | cut -d' ' -f1; }
 sri() { printf 'sha512-%s' "$(openssl dgst -sha512 -binary "$1" | openssl base64 -A)"; }
 repo=${TOOLS_REPO:-webpodjs/webpod-tools}
-[ -n "$dry" ] || npm whoami > /dev/null || { echo "npm whoami failed: log in to npm first (npm login)" >&2; exit 1; }
+# (staged from a workflow, npm's login is its OIDC token, exchanged at npm stage publish: nothing for npm whoami)
+[ -n "$dry$stage" ] || npm whoami > /dev/null || { echo "npm whoami failed: log in to npm first (npm login)" >&2; exit 1; }
 
 # 1. Every tarball first: its sum and its package, before anything is published.
 for tgz in "$@"; do
@@ -74,18 +83,37 @@ for tgz in "$@"; do
     echo "skip $id: on npm already, this tarball"
     continue
   fi
+  if [ -n "$stage" ]; then
+    name=${id%@*}
+    if [ -z "$(npm view "$name" name 2>/dev/null || true)" ]; then
+      echo "skip $id: $name is not on npm yet: its first version is published by hand (without --stage), then scripts/trust.sh $name"
+      continue
+    fi
+  fi
   # npm's log (stderr) kept to read its error; its stdout stays the terminal, where npm asks for an OTP without --otp
   log=$(mktemp)
   st=0
-  # shellcheck disable=SC2086
-  npm publish "$tgz" --access public --tag latest $dry $otp 2> "$log" || st=$?
+  if [ -n "$stage" ]; then
+    # shellcheck disable=SC2086
+    npm stage publish "$tgz" --access public --tag latest $dry 2> "$log" || st=$?
+  else
+    # shellcheck disable=SC2086
+    npm publish "$tgz" --access public --tag latest $dry $otp 2> "$log" || st=$?
+  fi
   cat "$log" >&2
   if [ "$st" -ne 0 ]; then
     if grep -qi 'previously published\|cannot publish over' "$log"; then
       echo "$id: npm has it already (it does not show it yet)"
+    elif [ -n "$stage" ] && grep -qi 'staged' "$log"; then
+      # (npm stage list needs a maintainer's login, which a workflow has not: npm's refusal says it)
+      echo "$id: staged already"
     else
       rm -f "$log"
-      echo "$id: npm publish failed (above); run this again (with a new --otp): what is published is skipped" >&2
+      if [ -n "$stage" ]; then
+        echo "$id: npm stage publish failed (above); run this again: what is published or staged is skipped" >&2
+      else
+        echo "$id: npm publish failed (above); run this again (with a new --otp): what is published is skipped" >&2
+      fi
       exit 1
     fi
   fi
@@ -93,6 +121,10 @@ for tgz in "$@"; do
   published="$published $tgz"
 done
 [ -z "$dry" ] || exit 0
+if [ -n "$stage" ]; then
+  [ -z "$published" ] || echo "staged:$published; a maintainer approves each with 2FA: npm stage list <package>, npm stage approve <stage id>"
+  exit 0
+fi
 
 # 3. What npm serves, once it shows each one.
 late=

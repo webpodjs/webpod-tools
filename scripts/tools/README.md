@@ -195,6 +195,27 @@ The packages that go to npm are built at the main commit that has them, not take
    its version is published (`--access public --tag latest`) and npm's `dist.shasum` and `dist.integrity` checked
    against the tarball; a version npm has with another tarball stops it, one with the same is skipped.
 
+Or let the workflow do steps 1, 3 and a staged step 4: on a push to main (and by hand on main, with `publish`),
+`tools.yml` builds each tool, and each that built and passed and whose version npm has not got is released (step 3)
+and staged (`scripts/tools/publish.sh --stage`: the same checks, then `npm stage publish` instead of `npm publish`).
+A staged version is not public: a maintainer looks at it and approves it with npm's two-factor authentication, which
+publishes it, or rejects it:
+
+```sh
+npm stage list @webpodjs/tool-<name>       # the staged versions and their stage ids
+npm stage download <stage id>              # its tarball, to compare (content-digest.mjs) before approving
+npm stage approve <stage id>               # 2FA; publishes it
+npm stage reject <stage id>
+```
+
+The workflows hold no npm token: they stage through npm's trusted publishing, the job's GitHub OIDC token (the job
+`publish`, in the repository's environment `npm`, `id-token: write`), which npm accepts for a package whose trusted
+publisher is this repository, that workflow and that environment, allowed to stage only. `scripts/trust.sh` sets that
+up for every package (once, logged in to npm with 2FA; `--dry-run` first), or for the packages it is given. A new
+package needs its first version on npm before it can have a trusted publisher: publish it by hand (step 4), run
+`scripts/trust.sh @webpodjs/tool-<name>`, and the workflow stages its next versions. The other workflows
+(`oxc-wasip1.yml`, `typescript-wasip1.yml`) stage their builds on main the same way (`scripts/stage-publish.sh`).
+
 ## Later
 
 - Sockets and threads for WASI programs (wasix-lite's third and fourth steps, docs/design/wasix-lite.md): git://

@@ -208,11 +208,13 @@ npm stage approve <stage id>               # 2FA; publishes it
 npm stage reject <stage id>
 ```
 
-The workflow's npm token is the secret `NPM_TOKEN` of the repository's environment `npm`: a granular access token with
-read and write access to the `@webpodjs` packages, without "bypass two-factor authentication" (staging asks for no
-2FA; approving does). Staging needs the package on npm, so a new package's first version is still published by hand
-(step 4); the workflow then stops at its stage step with that message. The other workflows (`oxc-wasip1.yml`,
-`typescript-wasip1.yml`) stage their builds on main the same way (`scripts/stage-publish.sh`).
+The workflows hold no npm token: they stage through npm's trusted publishing, the job's GitHub OIDC token (the job
+`publish`, in the repository's environment `npm`, `id-token: write`), which npm accepts for a package whose trusted
+publisher is this repository, that workflow and that environment, allowed to stage only. `scripts/trust.sh` sets that
+up for every package (once, logged in to npm with 2FA; `--dry-run` first), or for the packages it is given. A new
+package needs its first version on npm before it can have a trusted publisher: publish it by hand (step 4), run
+`scripts/trust.sh @webpodjs/tool-<name>`, and the workflow stages its next versions. The other workflows
+(`oxc-wasip1.yml`, `typescript-wasip1.yml`) stage their builds on main the same way (`scripts/stage-publish.sh`).
 
 ## Later
 

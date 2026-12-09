@@ -36,9 +36,9 @@ goes to npm. A version's release stays as long as the version is on npm (scripts
 
 ## Publishing
 
-The workflows build on main and stage what npm has not got (`npm stage publish`, with the secret `NPM_TOKEN` of the
-environment `npm`); a maintainer approves each staged version with 2FA, which publishes it. See
-[scripts/tools/README.md](scripts/tools/README.md), Publishing.
+The workflows build on main and stage what npm has not got (`npm stage publish`, through npm's trusted publishing:
+no npm token in this repository; `scripts/trust.sh` sets up each package's trusted publisher); a maintainer approves
+each staged version with 2FA, which publishes it. See [scripts/tools/README.md](scripts/tools/README.md), Publishing.
 
 ## License
 

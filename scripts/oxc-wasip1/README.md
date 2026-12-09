@@ -31,6 +31,6 @@ scripts/oxc-wasip1/build.sh oxlint_v1.96.0 out   # out/webpodjs-oxlint-binding-w
 
 `.github/workflows/oxc-wasip1.yml` runs it every day for the `oxlint_v*` tags from 1.96.0 on that npm has no build of
 yet, and by hand for a given tag; the tarballs are the run's artifact. On main its job `publish` stages them for
-publishing (`scripts/stage-publish.sh`: `npm stage publish` with the secret `NPM_TOKEN`), and a maintainer approves each
+publishing (`scripts/stage-publish.sh`: `npm stage publish` through npm's trusted publishing), and a maintainer approves each
 with 2FA (`npm stage list`, `npm stage approve <id>`; scripts/tools/README.md, Publishing). A new package's first version
 is published by hand: `npm publish <tarball> --access public`.

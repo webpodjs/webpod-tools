@@ -4,7 +4,7 @@ name: tools
 # build), the tarballs kept as the run's artifact. Run by hand with release, it also releases the sources of each that
 # built and passed (scripts/tools/release-sources.sh: the release <tool>-<version>, which its webpod.source names).
 # On main (a push, or by hand with publish), each that built and passed and whose version npm has not got is released
-# and staged for publishing (scripts/tools/publish.sh --stage, with the secret NPM_TOKEN of the environment npm): a
+# and staged for publishing (scripts/tools/publish.sh --stage, npm's trusted publishing, the environment npm): a
 # maintainer approves it with 2FA (npm stage list, npm stage approve <id>), which publishes it (scripts/tools/README.md,
 # Publishing). A new package's first version is published by hand.
 on:
@@ -134,25 +134,27 @@ jobs:
       (inputs.publish || github.event_name == 'push') && needs.list.outputs.pending != '[]' }}
     runs-on: ubuntu-latest
     environment: npm
+    # npm's trusted publishing: npm stage publish exchanges the job's GitHub OIDC token (no npm token here); each
+    # package's trusted publisher names this workflow and the environment npm (scripts/trust.sh)
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          registry-url: https://registry.npmjs.org
-      # npm stage is newer than node 22's npm
-      - run: npm install -g npm@11 && npm stage --help > /dev/null
+      # npm stage and trusted publishing's stage permission are newer than node 22's npm
+      - run: npm install -g npm@^11.15.0 && npm stage --help > /dev/null
       - uses: actions/download-artifact@v4
         with:
           pattern: tool-*
           path: artifacts
       - env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           PENDING: ${{ needs.list.outputs.pending }}
         run: |
           set -eu
-          [ -n "$NODE_AUTH_TOKEN" ] || { echo "no NPM_TOKEN secret in the environment npm" >&2; exit 1; }
           set --
           : > SHA256SUMS
           for t in $(node -e 'console.log(JSON.parse(process.argv[1]).join(" "))' "$PENDING"); do

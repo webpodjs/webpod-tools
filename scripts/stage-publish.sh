@@ -5,8 +5,9 @@
 #   scripts/stage-publish.sh [--dry-run] <SHA256SUMS> <tgz>...
 # Each tarball's sha256 must be its line in SHA256SUMS (the build's) and its package an @webpodjs/* one; a version npm
 # has already is skipped when it is this tarball (its dist.shasum), else it stops; a version staged already is skipped.
-# Staging needs the package on npm: a new package's first version is published by hand (npm publish). npm's token is
-# npm's own configuration (NODE_AUTH_TOKEN in the workflows, through actions/setup-node's .npmrc).
+# Staging needs the package on npm, with a trusted publisher that allows it (scripts/trust.sh): a new package's first
+# version is published by hand (npm publish). In the workflows npm's login is GitHub's OIDC token (trusted publishing),
+# which npm stage publish exchanges: no npm token.
 set -eu
 dry=
 [ "${1:-}" = --dry-run ] && { dry=--dry-run; shift; }
@@ -48,11 +49,6 @@ for tgz in "$@"; do
     continue
   fi
   [ -n "$(npm view "$name" name 2>/dev/null || true)" ] || { echo "$id: $name is not on npm yet: its first version is published by hand (npm publish)" >&2; exit 1; }
-  # npm stage list prints the package's staged versions (with their stage ids): one of its words is this version
-  if npm stage list "$name" 2>/dev/null | tr -s ' \t' '\n\n' | grep -qxF -e "$version" -e "$id"; then
-    echo "skip $id: staged already (npm stage list $name)"
-    continue
-  fi
   # The tag, which npm wants given for a prerelease (-webpod.N) and a version below latest: latest for a version above
   # npm's latest (a prerelease of a newer version included), else backport (an older 7.0.x built after a newer one).
   latest=$(npm view "$name" dist-tags.latest 2>/dev/null || true)
@@ -65,8 +61,19 @@ for tgz in "$@"; do
     if (b && !c) c = a[3] === b[3] ? 0 : a[3] === undefined ? 1 : b[3] === undefined ? -1 : a[3] > b[3] ? 1 : -1;
     console.log(!b || c > 0 ? "latest" : "backport");
   ' "$version" "$latest")
+  log=$(mktemp)
+  st=0
   # shellcheck disable=SC2086
-  npm stage publish "$tgz" --access public --tag "$tag" $dry
+  npm stage publish "$tgz" --access public --tag "$tag" $dry 2> "$log" || st=$?
+  cat "$log" >&2
+  if [ "$st" -ne 0 ]; then
+    # (npm stage list needs a maintainer's login, which a workflow has not: npm's refusal says it)
+    if grep -qi 'staged' "$log"; then rm -f "$log"; echo "skip $id: staged already"; continue; fi
+    rm -f "$log"
+    echo "$id: npm stage publish failed (above)" >&2
+    exit 1
+  fi
+  rm -f "$log"
   staged="$staged $id"
 done
 [ -z "$staged" ] || [ -n "$dry" ] || echo "staged:$staged; a maintainer approves each with 2FA: npm stage list <package>, npm stage approve <stage id>"

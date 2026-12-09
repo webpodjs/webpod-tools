@@ -34,6 +34,12 @@ The complete corresponding source of each `@webpodjs/tool-<name>` version is the
 `scripts/tools/release-sources.sh` (or `tools.yml` run by hand with `release`) makes its release before the package
 goes to npm. A version's release stays as long as the version is on npm (scripts/tools/README.md, Releasing).
 
+## Publishing
+
+The workflows build on main and stage what npm has not got (`npm stage publish`, with the secret `NPM_TOKEN` of the
+environment `npm`); a maintainer approves each staged version with 2FA, which publishes it. See
+[scripts/tools/README.md](scripts/tools/README.md), Publishing.
+
 ## License
 
 The recipes are Apache-2.0 (LICENSE). Each package's license is its upstream's (its `licenses/`); GPL software (git,

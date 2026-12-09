@@ -24,6 +24,7 @@ scripts/typescript-wasip1/build.sh v7.0.2 out          # out/webpodjs-typescript
   the rebuild.
 
 `.github/workflows/typescript-wasip1.yml` runs it every day for the `v7.0.*` tags npm has no build of yet (ours or
-TypeScript's), and by hand for a given tag; the tarball is the run's artifact. Publishing is by hand:
-`npm publish webpodjs-typescript-wasip1-<version>.tgz --access public`. Once TypeScript publishes its own for every
-release, this stops.
+TypeScript's), and by hand for a given tag; the tarball is the run's artifact. On main its job `publish` stages it for
+publishing (`scripts/stage-publish.sh`: `npm stage publish` with the secret `NPM_TOKEN`; tag `latest`, or `backport`
+for a version below npm's latest), and a maintainer approves it with 2FA (`npm stage list`, `npm stage approve <id>`;
+scripts/tools/README.md, Publishing). Once TypeScript publishes its own for every release, this stops.

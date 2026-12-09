@@ -2,15 +2,24 @@
 # Releases tool packages' sources (scripts/tools/README.md, Releasing): for each
 # <dir>/webpodjs-tool-<tool>-<version>-source.tar (scripts/tools/build.sh's <out>/sources/), the GitHub release
 # <tool>-<version> of this repository (TOOLS_REPO, webpodjs/webpod-tools), which the package's webpod.source names:
-#   scripts/tools/release-sources.sh [--dry-run] <source.tar>...
+#   scripts/tools/release-sources.sh [--dry-run] [--skip-released] <source.tar>...
 # Its assets: the tar, its SHA256SUMS and its SOURCES.md, which is also the release's notes; its tag is at the commit
 # that SOURCES.md says the package was built at (else TARGET, default main). A release that is there already is left
-# as it is when its SHA256SUMS is this tar's, else it stops: a version's source is never replaced. Needs gh, logged in
+# as it is when its SHA256SUMS is this tar's, else it stops: a version's source is never replaced (with --skip-released,
+# what tools.yml passes on main, a release that is there is left as it is whatever its tar: the same version built
+# again at a later commit, its source released by the first build, staged and waiting for approval). Needs gh, logged in
 # (or GH_TOKEN) with write access to the repository.
 set -eu
 dry=
-[ "${1:-}" = --dry-run ] && { dry=1; shift; }
-[ $# -ge 1 ] || { echo "usage: $0 [--dry-run] <source.tar>..." >&2; exit 2; }
+skip=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --dry-run) dry=1; shift ;;
+    --skip-released) skip=1; shift ;;
+    *) break ;;
+  esac
+done
+[ $# -ge 1 ] || { echo "usage: $0 [--dry-run] [--skip-released] <source.tar>..." >&2; exit 2; }
 repo=${TOOLS_REPO:-webpodjs/webpod-tools}
 sha() { { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1; }
 work=$(mktemp -d)
@@ -27,6 +36,10 @@ for tar in "$@"; do
   tar -xOf "$tar" "$n/SOURCES.md" > "$d/SOURCES.md" || { echo "$f: no $n/SOURCES.md" >&2; exit 1; }
   (cd "$(dirname "$tar")" && printf '%s  %s\n' "$(sha "$f")" "$f") > "$d/SHA256SUMS"
   if gh release view "$tag" -R "$repo" > /dev/null 2>&1; then
+    if [ -n "$skip" ]; then
+      echo "skip $tag: released already"
+      continue
+    fi
     gh release download "$tag" -R "$repo" -p SHA256SUMS -O "$d/SHA256SUMS.released" --clobber 2> /dev/null || : > "$d/SHA256SUMS.released"
     cmp -s "$d/SHA256SUMS" "$d/SHA256SUMS.released" || { echo "$tag: released already, with another source ($repo)" >&2; exit 1; }
     echo "skip $tag: released already, this source"

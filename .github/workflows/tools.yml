@@ -114,16 +114,19 @@ jobs:
           PENDING: ${{ needs.list.outputs.pending }}
         run: |
           set -eu
+          skip=
           if [ "$ALL" = true ]; then
             set -- artifacts/tool-*/sources/*.tar
           else
+            # a version built again at a later commit keeps the source its first build released
+            skip=--skip-released
             set --
             for t in $(node -e 'console.log(JSON.parse(process.argv[1]).join(" "))' "$PENDING"); do
               for tar in artifacts/tool-"$t"/sources/*.tar; do [ -f "$tar" ] && set -- "$@" "$tar"; done
             done
           fi
           [ $# -gt 0 ] || { echo "no sources to release (none of them built)"; exit 0; }
-          scripts/tools/release-sources.sh "$@"
+          scripts/tools/release-sources.sh $skip "$@"
 
   publish:
     needs: [list, build, release]

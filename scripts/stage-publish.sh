@@ -48,7 +48,10 @@ for tgz in "$@"; do
     echo "skip $id: on npm already, this tarball"
     continue
   fi
-  [ -n "$(npm view "$name" name 2>/dev/null || true)" ] || { echo "$id: $name is not on npm yet: its first version is published by hand (npm publish)" >&2; exit 1; }
+  if [ -z "$(npm view "$name" name 2>/dev/null || true)" ]; then
+    echo "skip $id: $name is not on npm yet: its first version is published by hand (npm publish), then scripts/trust.sh $name"
+    continue
+  fi
   # The tag, which npm wants given for a prerelease (-webpod.N) and a version below latest: latest for a version above
   # npm's latest (a prerelease of a newer version included), else backport (an older 7.0.x built after a newer one).
   latest=$(npm view "$name" dist-tags.latest 2>/dev/null || true)

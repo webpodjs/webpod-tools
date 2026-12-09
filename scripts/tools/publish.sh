@@ -17,7 +17,8 @@
 # --stage stages each one instead (npm stage publish: what the tools workflow does, through npm's trusted publishing,
 # GitHub's OIDC token, no npm token), for a maintainer to approve with 2FA (npm stage list, npm stage approve <id>),
 # which publishes it; a version staged already is skipped. Staging needs the package on npm, with a trusted publisher
-# that allows it (scripts/trust.sh): a new package's first version is published by hand, without --stage.
+# that allows it (scripts/trust.sh): a new package's first version is published by hand, without --stage (--stage
+# skips it, saying so).
 set -eu
 dry=
 otp=
@@ -84,7 +85,10 @@ for tgz in "$@"; do
   fi
   if [ -n "$stage" ]; then
     name=${id%@*}
-    [ -n "$(npm view "$name" name 2>/dev/null || true)" ] || { echo "$id: $name is not on npm yet: its first version is published by hand (without --stage)" >&2; exit 1; }
+    if [ -z "$(npm view "$name" name 2>/dev/null || true)" ]; then
+      echo "skip $id: $name is not on npm yet: its first version is published by hand (without --stage), then scripts/trust.sh $name"
+      continue
+    fi
   fi
   # npm's log (stderr) kept to read its error; its stdout stays the terminal, where npm asks for an OTP without --otp
   log=$(mktemp)

@@ -17,6 +17,8 @@ the manifest its runner reads, docs/host-exec.md). Each tool is a directory here
 | php | `@webpodjs/tool-php` | `php` (CLI, `php -S`), `composer` (abi "node": php-wasm) | 8.4.28 (php-wasm 3.1.67, npm) | GPL-2.0-or-later, PHP-3.01 and the libraries' |
 | pyodide | `@webpodjs/tool-pyodide` | `python`, `python3`, `python3.14`, `pip`, `pip3`, `pip3.14` (Pyodide: CPython for emscripten, a node program, abi `node`; venv, pip) | 314.0.8 (npm's tarball) | MPL-2.0, PSF-2.0, MIT |
 | duckdb | `@webpodjs/tool-duckdb` | `duckdb` (abi "node": DuckDB's CLI on duckdb-wasm) | 1.4.3 (duckdb-wasm 1.32.0, npm) | MIT and the libraries' |
+| ruff | `@webpodjs/tool-ruff` | `ruff` (wasm32-wasip1-threads, abi wasix-lite: `check`, `format`, `server`, the language server) | 0.17.6 (git tag) | MIT |
+| ty | `@webpodjs/tool-ty` | `ty` (wasm32-wasip1-threads, abi wasix-lite: `check`, `server`, the language server; typeshed's stubs in the wasm) | 1.3.0 (git tag, its submodule ruff) | MIT, Apache-2.0 (typeshed) |
 
 ```sh
 scripts/tools/build.sh <tool> <out> [--native] # <out>/webpodjs-tool-<name>-<version>.tgz, <out>/SHA256SUMS
@@ -96,9 +98,9 @@ ports are the pod's).
 ## What every build shares
 
 - **wasi-sdk** (34.0, the release's linux tarball, sha256-pinned) for C, **Rust** (1.100.1 from rustup, target
-  wasm32-wasip1) for Rust tools, and **wasmtime** (51.0.0, sha256-pinned) where a build runs its own wasm (CPython's,
-  which also needs a python3 >= 3.11 to drive it); downloads are cached in `$TOOLS_CACHE` (`~/.cache/webpod-tools`) and
-  checked at every use.
+  wasm32-wasip1; wasm32-wasip1-threads for a tool with threads, `setup_rust_threads`) for Rust tools, and **wasmtime**
+  (51.0.0, sha256-pinned) where a build runs its own wasm (CPython's, which also needs a python3 >= 3.11 to drive it);
+  downloads are cached in `$TOOLS_CACHE` (`~/.cache/webpod-tools`) and checked at every use.
 - **`common/crt-cwd.c`**, linked into every program: WASI preview 1 has no working directory (wasi-libc starts in
   "/"), so the program changes to `$PWD`, which the runner sets, before `main` (manifest `cwd: "chdir"`).
 - **`common/webpod-posix.c`**: what wasi-libc lacks that the tools call, answered as a system that cannot do it
@@ -141,7 +143,11 @@ ports are the pod's).
   futex waits are in slices of 100 ms, between two a `sched_yield` where the runner gives the thread its signals, and a
   wait in which a handler ran answers EINTR (`sem_wait`'s), as on Linux; wasix-include's `<unistd.h>` says
   `_POSIX_SEMAPHORES`, which wasi-libc's leaves out, so that what looks for it (CPython's locks) waits on semaphores
-  (docs/design/wasix-lite.md §2.4). CPython is the threads build.
+  (docs/design/wasix-lite.md §2.4). CPython is a threads build, and ruff and ty (Rust's std threads are wasi-threads
+  there).
+- **`common/crates/<crate>-wasi.patch`**: crates of crates.io whose code has no WASI where a Rust tool needs it (the
+  home directory, a file's times, a walk's directory entries), each patched where it is built, `vendor_crates` after
+  cargo fetch: the lockfile's version, its checksum there, as `vendor/<crate>` in the workspace's `[patch.crates-io]`.
 - The build tree's paths are kept out of the output (`-ffile-prefix-map`, `--remap-path-prefix`): two builds of a
   recipe give the same wasm.
 

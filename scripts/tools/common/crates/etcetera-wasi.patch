@@ -1,0 +1,14 @@
+diff -ruN a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -110,6 +110,10 @@
+ 
+ /// A convenience function that wraps the [`home_dir`](https://doc.rust-lang.org/std/env/fn.home_dir.html) function from the standard library.
+ pub fn home_dir() -> Result<std::path::PathBuf, HomeDirError> {
++    // WASI: std's home_dir has none there; $HOME, as std's on Unix (a system without a user database).
++    #[cfg(target_os = "wasi")]
++    return std::env::var_os("HOME").map(std::path::PathBuf::from).ok_or(HomeDirError);
++    #[cfg(not(target_os = "wasi"))]
+     std::env::home_dir().ok_or(HomeDirError)
+ }
+ 

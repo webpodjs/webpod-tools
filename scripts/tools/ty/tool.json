@@ -1,0 +1,53 @@
+{
+  "name": "ty",
+  "version": "1.3.0",
+  "revision": 1,
+  "title": "ty",
+  "summary": "an extremely fast Python type checker, and its language server",
+  "license": "MIT AND Apache-2.0",
+  "homepage": "https://github.com/astral-sh/ty",
+  "rust": true,
+  "source": {
+    "git": "https://github.com/astral-sh/ty",
+    "tag": "1.3.0",
+    "commit": "03388ac37ef66100169b4e0cefa78e46aa71efbe"
+  },
+  "bundles": [
+    {
+      "name": "ruff (its crates of ty)",
+      "version": "56e6969d5eb893c8056deea953274a6464874eda",
+      "license": "MIT",
+      "source": "https://github.com/astral-sh/ruff at that commit, ty's submodule `ruff` at its tag"
+    },
+    {
+      "name": "typeshed",
+      "version": "b58c757d72b22ec66223429669a91a86fd18ec7d",
+      "license": "Apache-2.0 AND MIT",
+      "source": "ruff's `crates/ty_vendored/vendor/typeshed` (its `source_commit.txt`), the standard library's stubs, in the wasm"
+    }
+  ],
+  "notes": [
+    "Built as upstream's release binaries are (cargo's release profile) from the tag's tree, ty's code being its submodule ruff's (the commit the tag has), for wasm32-wasip1-threads: Rust's std threads are wasi-threads (a Worker each on the process's shared memory, docs/design/wasix-lite.md in webpodjs/webpod), which `ty server` (the language server editors start: the ty extension's `ty.path`) and its checks use.",
+    "ruff_db takes `target_arch = \"wasm32\"` for ty's playground (wasm-bindgen, no file system): `wasi.patch` makes those conditions the browser build's alone (`not(target_os = \"wasi\")`: the system's clock, the user's configuration directory), splits `PYTHONPATH` as on Unix (std's `split_paths` is a panic on WASI), takes a file's later modification time for a write in watch mode (WASI has no file system notifications: notify's watcher polls, and that is how a write shows there), and has the panic hook print a panic's message where a panic aborts (wasm: no unwinding): there a bug ends the process (SIGABRT), its message on stderr.",
+    "Crates of its lockfile whose code has no WASI are built with a patch each (webpod-tools' `scripts/tools/common/crates`): ignore's walk of a project's files had directory entries for Unix and Windows alone (each an error \"unsupported platform\" elsewhere) and its global gitignore no home directory; filetime's times of a file were a panic on wasm (WASI's: its filestat's); same-file had no identities of files (WASI's: the filestat's device and inode); the home directory of etcetera (the user's configuration, `~/.config/ty/ty.toml`) and of dirs (`~` in settings' paths) was none, and which's search of `PATH` (the Python interpreter on PATH, the environment's last way to be found) a panic (WASI's: `$HOME`, and `PATH` split as on Unix); ctrlc and indicatif did not build (no WASI platform; wasm32 taken for the browser's).",
+    "`ty server` speaks LSP on stdin and stdout, as natively: diagnostics, hover, go to definition, completions, inlay hints, its settings (`ty.toml`, `pyproject.toml`, the editor's). The Python environment is found as natively (`VIRTUAL_ENV`, a project's `.venv`, then `python3` on PATH), the pod's files seen as the host process sees them; `--python-platform` defaults to `linux`.",
+    "`--watch` polls the project's files every 30 seconds (notify's watcher where there are no file system notifications, WASI's): a change is checked up to 30 s after it.",
+    "Its checks run on one thread of rayon's unless `RAYON_NUM_THREADS` (or `TY_MAX_PARALLELISM`) says more: WASI has no number of CPUs (std's `available_parallelism` is an error there). Ctrl-C (SIGINT) ends it at once, the signal's default action (a WASI program has no handlers), where natively ty first stops its check.",
+    "It runs on webpod's host only (abi wasix-lite: host mode's runner of WASI with threads; it imports no WASIX call): in the guest, or on a host without threads, a `ty` of the image's later on PATH runs instead (`pip install ty` there), else the command exits 127."
+  ],
+  "webpod": {
+    "abi": "wasix-lite",
+    "commands": {
+      "ty": {
+        "wasm": "bin/ty.wasm",
+        "cwd": "chdir"
+      }
+    },
+    "needs": {
+      "stdin": true,
+      "threads": true
+    },
+    "guestRun": "path",
+    "memoryMB": 512
+  }
+}

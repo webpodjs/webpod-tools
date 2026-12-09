@@ -1,0 +1,111 @@
+diff -ruN a/src/draw_target.rs b/src/draw_target.rs
+--- a/src/draw_target.rs
++++ b/src/draw_target.rs
+@@ -4,7 +4,7 @@
+ use std::sync::{Arc, RwLock, RwLockWriteGuard};
+ use std::thread::panicking;
+ use std::time::Duration;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(not(all(target_arch = "wasm32", not(target_os = "wasi"))))]
+ use std::time::Instant;
+ 
+ #[cfg(feature = "unicode-width")]
+@@ -12,7 +12,7 @@
+ use console::{is_dumb, Term, TermTarget};
+ #[cfg(feature = "unicode-width")]
+ use unicode_width::UnicodeWidthChar;
+-#[cfg(all(target_arch = "wasm32", feature = "wasmbind"))]
++#[cfg(all(target_arch = "wasm32", not(target_os = "wasi"), feature = "wasmbind"))]
+ use web_time::Instant;
+ 
+ use crate::multi::{MultiProgressAlignment, MultiState};
+diff -ruN a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -244,7 +244,7 @@
+ #![cfg_attr(docsrs, feature(doc_cfg))]
+ #![warn(unreachable_pub)]
+ 
+-#[cfg(all(target_arch = "wasm32", not(feature = "wasmbind")))]
++#[cfg(all(target_arch = "wasm32", not(target_os = "wasi"), not(feature = "wasmbind")))]
+ compile_error!("The 'wasmbind' feature must be enabled when compiling for wasm32.");
+ 
+ mod draw_target;
+diff -ruN a/src/multi.rs b/src/multi.rs
+--- a/src/multi.rs
++++ b/src/multi.rs
+@@ -2,7 +2,7 @@
+ use std::io;
+ use std::sync::{Arc, RwLock};
+ use std::thread::panicking;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(not(all(target_arch = "wasm32", not(target_os = "wasi"))))]
+ use std::time::Instant;
+ 
+ use crate::draw_target::{
+@@ -10,7 +10,7 @@
+     VisualLines,
+ };
+ use crate::progress_bar::ProgressBar;
+-#[cfg(all(target_arch = "wasm32", feature = "wasmbind"))]
++#[cfg(all(target_arch = "wasm32", not(target_os = "wasi"), feature = "wasmbind"))]
+ use web_time::Instant;
+ 
+ /// Manages multiple progress bars, potentially from different threads.
+diff -ruN a/src/progress_bar.rs b/src/progress_bar.rs
+--- a/src/progress_bar.rs
++++ b/src/progress_bar.rs
+@@ -3,13 +3,13 @@
+ use std::borrow::Cow;
+ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
+ use std::time::Duration;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(not(all(target_arch = "wasm32", not(target_os = "wasi"))))]
+ use std::time::Instant;
+ use std::{fmt, io, thread};
+ 
+ #[cfg(test)]
+ use once_cell::sync::Lazy;
+-#[cfg(all(target_arch = "wasm32", feature = "wasmbind"))]
++#[cfg(all(target_arch = "wasm32", not(target_os = "wasi"), feature = "wasmbind"))]
+ use web_time::Instant;
+ 
+ use crate::draw_target::ProgressDrawTarget;
+diff -ruN a/src/state.rs b/src/state.rs
+--- a/src/state.rs
++++ b/src/state.rs
+@@ -2,11 +2,11 @@
+ use std::io;
+ use std::sync::{Arc, OnceLock};
+ use std::time::Duration;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(not(all(target_arch = "wasm32", not(target_os = "wasi"))))]
+ use std::time::Instant;
+ 
+ use portable_atomic::{AtomicU64, AtomicU8, Ordering};
+-#[cfg(all(target_arch = "wasm32", feature = "wasmbind"))]
++#[cfg(all(target_arch = "wasm32", not(target_os = "wasi"), feature = "wasmbind"))]
+ use web_time::Instant;
+ 
+ use crate::draw_target::{LineType, ProgressDrawTarget};
+diff -ruN a/src/style.rs b/src/style.rs
+--- a/src/style.rs
++++ b/src/style.rs
+@@ -2,7 +2,7 @@
+ use std::fmt::{self, Formatter, Write};
+ use std::mem;
+ use std::str::FromStr;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(not(all(target_arch = "wasm32", not(target_os = "wasi"))))]
+ use std::time::Instant;
+ #[cfg(feature = "unicode-width")]
+ use unicode_width::UnicodeWidthChar;
+@@ -10,7 +10,7 @@
+ use console::{measure_text_width, AnsiCodeIterator, Style};
+ #[cfg(feature = "unicode-segmentation")]
+ use unicode_segmentation::UnicodeSegmentation;
+-#[cfg(all(target_arch = "wasm32", feature = "wasmbind"))]
++#[cfg(all(target_arch = "wasm32", not(target_os = "wasi"), feature = "wasmbind"))]
+ use web_time::Instant;
+ 
+ use crate::draw_target::LineType;

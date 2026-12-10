@@ -54,25 +54,25 @@ sed -n '/^           Copyright/,/^\*\//p' "$php_src/ext/pcre/pcre2lib/pcre2.h" |
 # Dockerfiles built the archives (dist/, committed) that php/Dockerfile links, and imagick, which php/Dockerfile
 # clones. Each at the version it was built from (SOURCES.md: how each was pinned), for the source offer and the
 # license texts (licenses/<library>-<file>).
-lib() { # lib <name> <url> <sha256> <file> <license file>...
+lib() { # lib <name> <urls> <sha256> <file> <license file>... (urls: fetch's, toolchain.sh)
   unpack "$2" "$3" "$4" "$WORK/libs/$1"
   n=$1 && shift 4
   for l; do cp "$WORK/libs/$n/$l" "$PKG/licenses/$n-$(basename "$l")"; done
 }
-lib zlib https://www.zlib.net/fossils/zlib-1.2.13.tar.gz b3a24de97a8fdbc835b9833169501030b8977031bcb54b3b3ac13740f846ab30 zlib-1.2.13.tar.gz LICENSE
-lib libzip https://libzip.org/download/libzip-1.9.2.tar.gz fd6a7f745de3d69cf5603edc9cb33d2890f0198e415255d0987a0cf10d824c6f libzip-1.9.2.tar.gz LICENSE
-lib libpng https://download.sourceforge.net/libpng/libpng-1.6.39.tar.gz af4fb7f260f839919e5958e5ab01a275d4fe436d45442a36ee62f73e5beb75ba libpng-1.6.39.tar.gz LICENSE
+lib zlib "https://www.zlib.net/fossils/zlib-1.2.13.tar.gz https://github.com/madler/zlib/releases/download/v1.2.13/zlib-1.2.13.tar.gz" b3a24de97a8fdbc835b9833169501030b8977031bcb54b3b3ac13740f846ab30 zlib-1.2.13.tar.gz LICENSE
+lib libzip "https://libzip.org/download/libzip-1.9.2.tar.gz https://github.com/nih-at/libzip/releases/download/v1.9.2/libzip-1.9.2.tar.gz" fd6a7f745de3d69cf5603edc9cb33d2890f0198e415255d0987a0cf10d824c6f libzip-1.9.2.tar.gz LICENSE
+lib libpng "https://download.sourceforge.net/libpng/libpng-1.6.39.tar.gz https://downloads.sourceforge.net/project/libpng/libpng16/1.6.39/libpng-1.6.39.tar.gz" af4fb7f260f839919e5958e5ab01a275d4fe436d45442a36ee62f73e5beb75ba libpng-1.6.39.tar.gz LICENSE
 lib libjpeg-turbo https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.0.3/libjpeg-turbo-3.0.3.tar.gz 343e789069fc7afbcdfe44dbba7dbbf45afa98a15150e079a38e60e44578865d libjpeg-turbo-3.0.3.tar.gz LICENSE.md README.ijg
 lib libwebp https://codeload.github.com/webmproject/libwebp/tar.gz/845d5476a866141ba35ac133f856fa62f0b7445f 746aa87589ca248d7dd9755fd3aad5368a8e26531e5e85636da8399f13885e7a libwebp-845d5476a866141ba35ac133f856fa62f0b7445f.tar.gz COPYING PATENTS
 lib libaom https://storage.googleapis.com/aom-releases/libaom-3.12.1.tar.gz 9e9775180dec7dfd61a79e00bda3809d43891aee6b2e331ff7f26986207ea22e libaom-3.12.1.tar.gz LICENSE PATENTS
 lib libavif https://codeload.github.com/AOMediaCodec/libavif/tar.gz/refs/tags/v1.3.0 0a545e953cc049bf5bcf4ee467306a2f113a75110edf59e61248873101cd26c1 libavif-1.3.0.tar.gz LICENSE
 lib libgd https://github.com/libgd/libgd/releases/download/gd-2.3.3/libgd-2.3.3.tar.gz dd3f1f0bb016edcc0b2d082e8229c822ad1d02223511997c80461481759b1ed2 libgd-2.3.3.tar.gz COPYING
 lib libxml2 https://codeload.github.com/GNOME/libxml2/tar.gz/refs/tags/v2.9.10 3bdffb4d728e4dc135b3210bf2a2cebb76548b820a5617c68abb7b83654066dd libxml2-2.9.10.tar.gz Copyright
-lib OpenSSL https://www.openssl.org/source/old/1.1.1/openssl-1.1.1t.tar.gz 8dee9b24bdb1dcbf0c3d1e9b02fb8f6bf22165e807f45adeb7c9677536859d3b openssl-1.1.1t.tar.gz LICENSE
-lib SQLite https://sqlite.org/2025/sqlite-autoconf-3510000.tar.gz 42e26dfdd96aa2e6b1b1be5c88b0887f9959093f650d693cb02eb9c36d146ca5 sqlite-autoconf-3510000.tar.gz
+lib OpenSSL "https://www.openssl.org/source/old/1.1.1/openssl-1.1.1t.tar.gz https://github.com/openssl/openssl/releases/download/OpenSSL_1_1_1t/openssl-1.1.1t.tar.gz" 8dee9b24bdb1dcbf0c3d1e9b02fb8f6bf22165e807f45adeb7c9677536859d3b openssl-1.1.1t.tar.gz LICENSE
+lib SQLite "https://sqlite.org/2025/sqlite-autoconf-3510000.tar.gz https://www2.sqlite.org/2025/sqlite-autoconf-3510000.tar.gz https://www3.sqlite.org/2025/sqlite-autoconf-3510000.tar.gz" 42e26dfdd96aa2e6b1b1be5c88b0887f9959093f650d693cb02eb9c36d146ca5 sqlite-autoconf-3510000.tar.gz
 lib libiconv https://ftpmirror.gnu.org/libiconv/libiconv-1.17.tar.gz 8f74213b56238c85a50a5329f77e06198771e70dd9a739779f4c02f65d971313 libiconv-1.17.tar.gz COPYING.LIB
 lib Oniguruma https://codeload.github.com/kkos/oniguruma/tar.gz/c197d53ec6a25d7b068809130f046c006650d1a5 5e0f5e04d5c78b6a0a0cbc43a5c6928cb962626909ee80795d1d17dfd442162b oniguruma-c197d53ec6a25d7b068809130f046c006650d1a5.tar.gz COPYING
-lib curl https://curl.se/download/curl-7.69.1.tar.gz 01ae0c123dee45b01bbaef94c0bc00ed2aec89cb2ee0fd598e0d302a6b5e0a98 curl-7.69.1.tar.gz COPYING
+lib curl "https://curl.se/download/curl-7.69.1.tar.gz https://github.com/curl/curl/releases/download/curl-7_69_1/curl-7.69.1.tar.gz" 01ae0c123dee45b01bbaef94c0bc00ed2aec89cb2ee0fd598e0d302a6b5e0a98 curl-7.69.1.tar.gz COPYING
 lib ImageMagick https://codeload.github.com/ImageMagick/ImageMagick/tar.gz/refs/tags/7.1.1-39 b2eb652d9221bdeb65772503891d8bfcfc36b3b1a2c9bb35b9d247a08965fd5d ImageMagick-7.1.1-39.tar.gz LICENSE NOTICE
 lib imagick https://codeload.github.com/Imagick/imagick/tar.gz/55ed2e9fda264395636a2e27e51f31673f5566ab 81a24f34334cb620ea16ed563afdc3b61b60ab321f2d817dd0412a8f20ddedf6 imagick-55ed2e9fda264395636a2e27e51f31673f5566ab.tar.gz LICENSE
 # (SQLite is in the public domain: its blessing, from sqlite3.h)

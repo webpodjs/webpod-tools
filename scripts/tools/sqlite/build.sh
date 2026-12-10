@@ -1,7 +1,7 @@
 # SQLite's shell (scripts/tools/build.sh sqlite <out>): the release's amalgamation (sqlite3.c, shell.c) with the options
 # its configure gives the shell, FTS5 and zlib (.archive), for wasm32-wasip1 with the crt and webpod-posix (system()).
 src=$WORK/sqlite
-unpack https://sqlite.org/2026/sqlite-autoconf-3540100.tar.gz 926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e sqlite-autoconf-3540100.tar.gz "$src"
+unpack "https://sqlite.org/2026/sqlite-autoconf-3540100.tar.gz https://www2.sqlite.org/2026/sqlite-autoconf-3540100.tar.gz https://www3.sqlite.org/2026/sqlite-autoconf-3540100.tar.gz" 926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e sqlite-autoconf-3540100.tar.gz "$src"
 zlib=$WORK/zlib
 unpack https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16 zlib-1.3.2.tar.gz "$zlib"
 (cd "$zlib" && CC="$WASI_CC" AR="$WASI_AR" RANLIB="$WASI_RANLIB" CFLAGS="$WASI_CFLAGS" ./configure --static > configure.log 2>&1 && make -j"$(nproc)" libz.a > make.log 2>&1) || { tail -30 "$zlib/configure.log" "$zlib/make.log"; exit 1; }

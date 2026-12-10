@@ -20,7 +20,7 @@ $WASI_CC $gitcflags -c "$here/compat.c" -o "$WORK/git-compat.o"
 # git's own, on a curl of http alone (below), what the tests compare it with.
 # RUNTIME_PREFIX: git finds its templates (share/git-core/templates) and exec path from where it is, the wasm from
 # argv[0] (the manifest's argv0 is ${pkg}/bin/git), the native build from /proc/self/exe; the system config stays
-# /etc/gitconfig (the manifest sets GIT_CONFIG_NOSYSTEM).
+# /etc/gitconfig, which the wasm does not read (the manifest's GIT_CONFIG_SYSTEM is the package's etc/gitconfig, below).
 features="NO_OPENSSL=1 NO_CURL=1 NO_EXPAT=1 NO_PERL=1 NO_PYTHON=1 NO_TCLTK=1 NO_GETTEXT=1 NO_ICONV=1 NO_RUST=1 RUNTIME_PREFIX=YesPlease prefix=/usr sysconfdir=/etc"
 # What WASI p1 lacks and wasix-lite does not give (docs/design/wasix-lite.md): threads, mmap (git reads instead), Unix
 # sockets (no credential cache or fsmonitor daemon), /dev/tty prompts, nanosecond times, POSIX regex (git's
@@ -65,6 +65,12 @@ for c in upload-pack receive-pack upload-archive; do
 done
 chmod 755 "$PKG"/libexec/git-core/*
 make -C "$src/templates" $features template_instdir="$PKG/share/git-core/templates" install > "$src/templates.log" 2>&1 || { cat "$src/templates.log"; exit 1; }
+# The package's system config (the manifest's GIT_CONFIG_SYSTEM; /etc/gitconfig is not read), what a repository's or the
+# user's config may set otherwise: the untracked cache, so that git status reads only the directories whose mtime
+# changed since the last one (webpod's workspace passes git update-index --test-untracked-cache): on a checkout of
+# TypeScript (69,831 files) in Chromium, 1.4 s instead of 1.9 s.
+mkdir -p "$PKG/etc"
+printf '[core]\n\tuntrackedCache = true\n' > "$PKG/etc/gitconfig"
 mkdir -p "$PKG/licenses"
 cp "$src/COPYING" "$PKG/licenses/COPYING"
 cp "$src/LGPL-2.1" "$PKG/licenses/LGPL-2.1"

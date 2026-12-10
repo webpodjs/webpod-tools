@@ -4,7 +4,7 @@
 # WebAssembly's exception handling). The protocols and options of curl's configure below; no threads (a synchronous
 # resolver), no HTTP/2, IDN, PSL, brotli, zstd, SSH or LDAP.
 src=$WORK/curl
-unpack https://curl.se/download/curl-8.23.0.tar.gz e3de77cfa6367083c776a26647fc9f633b538c06c3baa73d931a252ac8f72b49 curl-8.23.0.tar.gz "$src"
+unpack "https://curl.se/download/curl-8.23.0.tar.gz https://github.com/curl/curl/releases/download/curl-8_23_0/curl-8.23.0.tar.gz" e3de77cfa6367083c776a26647fc9f633b538c06c3baa73d931a252ac8f72b49 curl-8.23.0.tar.gz "$src"
 ossl=$WORK/openssl
 unpack https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03 openssl-3.5.10.tar.gz "$ossl"
 zlib=$WORK/zlib
@@ -51,7 +51,7 @@ if [ -n "$NATIVE" ]; then
   (cd "$nossl" && ./Configure $osslopts > configure.log 2>&1 && make -j"$(nproc)" build_generated > generated.log 2>&1 && make -j"$(nproc)" libcrypto.a libssl.a > make.log 2>&1) || { tail -30 "$nossl/make.log"; exit 1; }
   mkdir -p "$WORK/ossl-native/lib" && cp -R "$nossl/include" "$WORK/ossl-native/" && cp "$nossl/libcrypto.a" "$nossl/libssl.a" "$WORK/ossl-native/lib/"
   nsrc=$WORK/curl-native
-  unpack https://curl.se/download/curl-8.23.0.tar.gz e3de77cfa6367083c776a26647fc9f633b538c06c3baa73d931a252ac8f72b49 curl-8.23.0.tar.gz "$nsrc"
+  unpack "https://curl.se/download/curl-8.23.0.tar.gz https://github.com/curl/curl/releases/download/curl-8_23_0/curl-8.23.0.tar.gz" e3de77cfa6367083c776a26647fc9f633b538c06c3baa73d931a252ac8f72b49 curl-8.23.0.tar.gz "$nsrc"
   (cd "$nsrc" && CPPFLAGS="-I$WORK/ossl-native/include -I$nzlib" LDFLAGS="-L$WORK/ossl-native/lib -L$nzlib" LIBS="-ldl -lpthread" \
 ./configure --with-openssl="$WORK/ossl-native" --with-zlib="$nzlib" $features > configure.log 2>&1 && make -j"$(nproc)" > make.log 2>&1) || { tail -30 "$nsrc/configure.log"; grep -A3 "error:" "$nsrc/make.log" | head -40; exit 1; }
   cp "$nsrc/src/curl" "$NATIVE/curl"

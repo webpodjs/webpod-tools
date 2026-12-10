@@ -19,17 +19,38 @@ mkdir -p "$TOOLS_CACHE"
 
 die() { echo "$*" >&2; exit 1; }
 
-# fetch <url> <sha256> <name>: the file, downloaded once into $TOOLS_CACHE as <name>; its path on stdout. What a tool's
-# build.sh fetches is its source's (SOURCES_LOG: source_offer), the toolchains' not.
+# fetch <urls> <sha256> <name>: the file, downloaded once into $TOOLS_CACHE as <name>; its path on stdout. <urls> is
+# one or more URLs of the same file, space-separated, tried in order until one gives it with that sha256 (a host that
+# is down, a redirect to a mirror with a bad certificate or a stale copy: the next). A GNU URL (ftpmirror.gnu.org,
+# which redirects to a mirror near the build) has ftp.gnu.org's after it (mirrors). What a tool's build.sh fetches is
+# its source's (SOURCES_LOG: source_offer), the toolchains' not.
 fetch() {
   f=$TOOLS_CACHE/$3
-  [ -f "$f" ] || { curl -fsSL --retry 3 -o "$f.part" "$1" && mv "$f.part" "$f"; } || die "$1: download failed"
-  echo "$2 $f" | sha256sum -c --quiet - >/dev/null 2>&1 || { rm -f "$f"; die "$3: not the sha256 expected ($2)"; }
+  if ! { [ -f "$f" ] && sha256_is "$f" "$2"; }; then
+    rm -f "$f"
+    for u in $(mirrors "$1"); do
+      if curl -fsSL --retry 3 -o "$f.part" "$u" && sha256_is "$f.part" "$2"; then mv "$f.part" "$f" && break; fi
+      rm -f "$f.part"
+      echo "$u: download failed, or not the sha256 expected ($2)" >&2
+    done
+    [ -f "$f" ] || die "$3: none of its URLs gave it ($1)"
+  fi
   [ -z "${SOURCES_LOG:-}" ] || echo "$3" >> "$SOURCES_LOG"
   echo "$f"
 }
 
-# unpack <url> <sha256> <name> <dir>: a tarball's top directory as <dir> (made again).
+# sha256_is <file> <sha256>
+sha256_is() { echo "$2 $1" | sha256sum -c --quiet - >/dev/null 2>&1; }
+
+# mirrors <urls>: the URLs fetch tries, in order: each given one, a GNU one's ftp.gnu.org copy after it.
+mirrors() {
+  for u in $1; do
+    echo "$u"
+    case $u in https://ftpmirror.gnu.org/*) echo "https://ftp.gnu.org/gnu/${u#https://ftpmirror.gnu.org/}";; esac
+  done
+}
+
+# unpack <urls> <sha256> <name> <dir>: a tarball's top directory as <dir> (made again); <urls> as fetch's.
 unpack() {
   t=$(fetch "$1" "$2" "$3")
   rm -rf "$4" && mkdir -p "$4" && tar -xf "$t" -C "$4" --strip-components=1

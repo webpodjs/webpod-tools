@@ -32,11 +32,11 @@ deps() {
   rm -rf "$to" && mkdir -p "$to/lib" "$to/include" "$to/src"
   unpack https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16 zlib-1.3.2.tar.gz "$to/src/zlib"
   (cd "$to/src/zlib" && CC="$cc" AR="$ar" RANLIB="$ranlib" CFLAGS="$cflags" ./configure --static --prefix="$to" && make -j"$(nproc)" libz.a && make install) > "$to/zlib.log" 2>&1 || { tail -30 "$to/zlib.log"; exit 1; }
-  unpack https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269 bzip2-1.0.8.tar.gz "$to/src/bzip2"
+  unpack "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz https://mirrors.kernel.org/sourceware/bzip2/bzip2-1.0.8.tar.gz" ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269 bzip2-1.0.8.tar.gz "$to/src/bzip2"
   (cd "$to/src/bzip2" && make -j"$(nproc)" libbz2.a CC="$cc" AR="$ar" RANLIB="$ranlib" CFLAGS="$cflags -D_FILE_OFFSET_BITS=64" && cp libbz2.a "$to/lib/" && cp bzlib.h "$to/include/") > "$to/bzip2.log" 2>&1 || { tail -30 "$to/bzip2.log"; exit 1; }
   unpack https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.gz 0014c7886930454fe8bd4228665b51af55eeae560ea135c9c4cd33f55b2591d9 xz-5.8.4.tar.gz "$to/src/xz"
   (cd "$to/src/xz" && ./configure $host --prefix="$to" --disable-shared --enable-static --disable-xz --disable-xzdec --disable-lzmadec --disable-lzmainfo --disable-lzma-links --disable-scripts --disable-doc --disable-nls --disable-threads CC="$cc" AR="$ar" RANLIB="$ranlib" CFLAGS="$cflags" && make -j"$(nproc)" && make install) > "$to/xz.log" 2>&1 || { tail -30 "$to/xz.log"; exit 1; }
-  unpack https://sqlite.org/2026/sqlite-autoconf-3540100.tar.gz 926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e sqlite-autoconf-3540100.tar.gz "$to/src/sqlite"
+  unpack "https://sqlite.org/2026/sqlite-autoconf-3540100.tar.gz https://www2.sqlite.org/2026/sqlite-autoconf-3540100.tar.gz https://www3.sqlite.org/2026/sqlite-autoconf-3540100.tar.gz" 926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e sqlite-autoconf-3540100.tar.gz "$to/src/sqlite"
   $cc $cflags -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_ENABLE_FTS4 -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_RTREE -DSQLITE_ENABLE_MATH_FUNCTIONS -DSQLITE_ENABLE_DBSTAT_VTAB -c "$to/src/sqlite/sqlite3.c" -o "$to/src/sqlite/sqlite3.o"
   rm -f "$to/lib/libsqlite3.a" && $ar rcs "$to/lib/libsqlite3.a" "$to/src/sqlite/sqlite3.o" && cp "$to/src/sqlite/sqlite3.h" "$to/include/"
   # OpenSSL's libraries (its apps need syslog), with its sockets (ssl's SSL_set_fd) and threads (CPython asks for

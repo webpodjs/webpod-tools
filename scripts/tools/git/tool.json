@@ -1,7 +1,7 @@
 {
   "name": "git",
   "version": "2.56.1",
-  "revision": 2,
+  "revision": 3,
   "title": "Git",
   "summary": "the distributed version control system",
   "license": "GPL-2.0-only AND LGPL-2.1-or-later AND BSD-3-Clause AND MIT AND Zlib",
@@ -27,7 +27,7 @@
     "A child of git gets pipes, never the terminal: the output is not paged, and with no editor named (GIT_EDITOR, core.editor, VISUAL, EDITOR) git does not start vi but says to use -m or -F; an editor that needs no terminal (a script) runs.",
     "WASI preview 1 cannot change a file's mode bits (chmod has nothing to change), and sees them only through webpod's runner (its filestat, which libwebpod-wasix's stat and access read): the index's modes are kept, as with core.filemode=false (a new executable is added as 100644; `git update-index --chmod=+x` sets it); `git init` writes core.filemode=true, as git on the pod's file system does. A file a checkout (switch, reset, merge, rebase, cherry-pick, restore) writes over keeps its mode, but a file git creates has none: a 100755 one that a checkout, `git apply` or `git am` creates is not executable, which the guest's git shows as a mode change (`chmod +x` it). A hook file without its x bit is left out, as natively (on a WASI runner without mode bits it is started).",
     "The index's stat data of a file differs between this git and the guest's (WASI's stat has no uid or gid, and its device and inode are the host's view): after the other git wrote the index, porcelain commands (status, diff, commit) refresh it and see no change, but plumbing that does not refresh (`git diff-files`, `git diff-index --quiet HEAD`) reports the files as changed until `git update-index --refresh` or a `git status`.",
-    "The templates (`share/git-core/templates`) and exec path are found from argv[0] (RUNTIME_PREFIX; the manifest gives `${pkg}/bin/git`, and so does git to its own children); the system config (/etc/gitconfig) is not read (GIT_CONFIG_NOSYSTEM). Local time is UTC (wasi-libc has no time zones).",
+    "The templates (`share/git-core/templates`) and exec path are found from argv[0] (RUNTIME_PREFIX; the manifest gives `${pkg}/bin/git`, and so does git to its own children); the system config is the package's `etc/gitconfig` (GIT_CONFIG_SYSTEM), not /etc/gitconfig: it turns the untracked cache on (`core.untrackedCache`, which a repository's or the user's config may turn off), so that `git status` reads only the directories whose mtime changed since the last one (webpod's workspace passes `git update-index --test-untracked-cache`; on a checkout of TypeScript, 69,831 files, 1.4 s instead of 1.9 s in Chromium). Local time is UTC (wasi-libc has no time zones).",
     "GPL-2.0: the complete source (the release tarball, zlib's and the recipe) is `webpodjs-tool-git-<version>-source.tar`, made by the same build and published with the package.",
     "In the guest (no host mode) git is the image's own (guestRun \"path\"): the wasm runs on host mode's runner alone (node's WASI, the guest's, has no wasix_32v1)."
   ],
@@ -39,7 +39,7 @@
         "argv0": "${pkg}/bin/git",
         "cwd": "chdir",
         "env": {
-          "GIT_CONFIG_NOSYSTEM": "1"
+          "GIT_CONFIG_SYSTEM": "${pkg}/etc/gitconfig"
         }
       },
       "git-remote-http": {

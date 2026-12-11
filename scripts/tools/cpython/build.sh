@@ -19,7 +19,9 @@ fetch_git https://github.com/python/cpython v3.15.2 5e58eaad7c58df58dfa8ea549c87
 # _can_fork_exec); pipe and sys/un.h, and IPv6, as configure finds them (Platforms/WASI's config.site and configure
 # said none); posixmodule.h's sigset_t with pthread_sigmask alone, no sigwait (signal's pthread_sigmask, sigpending,
 # valid_signals); the eval loop's sched_yield every 1024 of its checks (pycore_emscripten_signal.h), where wasix-lite's
-# runner delivers a signal: ^C in a computation that makes no system call of its own.
+# runner delivers a signal: ^C in a computation that makes no system call of its own; os.umask kept (WASI has none: pip
+# reads it), os.killpg the group's process; ensurepip's wheel copied under its own name from the zipped standard
+# library, and a venv's python a link to python.wasm, not to the command's launcher (venv's pip).
 patch -s -d "$src" -p1 < "$TOOLS/cpython/wasi.patch"
 # (the tag's version as git describes it, not "-dirty": its patched files taken as unchanged)
 git -C "$src" update-index --assume-unchanged $(git -C "$src" diff --name-only)
@@ -106,6 +108,13 @@ cp "$TOOLS/cpython/ctypes-wasi.py" "$lib/ctypes/__init__.py"
 cp "$TOOLS/cpython/ctypes-util-wasi.py" "$lib/ctypes/util.py"
 "$build_py" "$TOOLS/cpython/stdlib-zip.py" "$lib" "$PKG/lib/python315.zip"
 cp "$lib/site-packages/README.txt" "$PKG/lib/python3.15/site-packages/README.txt"
+# pip: CPython's own wheel of it (ensurepip's, Lib/ensurepip/_bundled), unpacked into site-packages as ensurepip would
+# install it, with its bytecode (unchecked-hash, as the zip's: the package's directory is read-only, so a pyc the
+# interpreter wrote at the first import would not be kept)
+pip_whl=$(ls "$lib"/ensurepip/_bundled/pip-*-py3-none-any.whl)
+"$build_py" -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$pip_whl" "$PKG/lib/python3.15/site-packages"
+printf 'webpod-tools\n' > "$(ls -d "$PKG"/lib/python3.15/site-packages/pip-*.dist-info)/INSTALLER"
+"$build_py" -m compileall -q -j0 --invalidation-mode unchecked-hash "$PKG/lib/python3.15/site-packages/pip" > /dev/null
 printf 'The extension modules of this build are built into python.wasm.\n' > "$PKG/lib/python3.15/lib-dynload/README.txt"
 mkdir -p "$PKG/licenses"
 cp "$src/LICENSE" "$PKG/licenses/CPython-LICENSE"
@@ -125,4 +134,6 @@ if [ -n "$NATIVE" ]; then
   # The build Python, by its path in its build directory (where it finds the checkout's Lib: an argv[0] of "python3"
   # would have it search PATH for itself).
   for c in python3.15 cpython; do printf '#!/bin/sh\nexec %s "$@"\n' "$build_py" > "$NATIVE/$c" && chmod +x "$NATIVE/$c"; done
+  # (its pip: the package's, which is pure Python, as pip3.15 runs it)
+  printf '#!/bin/sh\nPYTHONPATH=%s PIP_ROOT_USER_ACTION=ignore exec %s -m pip "$@"\n' "$PKG/lib/python3.15/site-packages" "$build_py" > "$NATIVE/pip3.15" && chmod +x "$NATIVE/pip3.15"
 fi

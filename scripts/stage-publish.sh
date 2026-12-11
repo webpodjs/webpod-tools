@@ -1,7 +1,7 @@
 #!/bin/sh
 # Stages npm tarballs for publishing (npm stage publish: a maintainer then approves each with 2FA, npm stage list
 # <package>, npm stage approve <stage id>, which publishes it), for the workflows that build packages other than the
-# tool packages (oxc-wasip1.yml, typescript-wasip1.yml; the tool packages' is scripts/tools/publish.sh --stage):
+# tool packages (oxc-wasip1.yml, typescript-wasip1.yml, sqlite-wasm.yml; the tool packages' is scripts/tools/publish.sh --stage):
 #   scripts/stage-publish.sh [--dry-run] <SHA256SUMS> <tgz>...
 # Each tarball's sha256 must be its line in SHA256SUMS (the build's) and its package an @webpodjs/* one; a version npm
 # has already is skipped when it is this tarball (its dist.shasum), else it stops; a version staged already is skipped.

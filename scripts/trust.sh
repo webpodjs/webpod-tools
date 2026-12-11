@@ -5,7 +5,7 @@
 # Each package gets one trusted publisher, GitHub Actions: this repository (TOOLS_REPO, webpodjs/webpod-tools), the
 # workflow that builds it and the environment npm, allowed to stage only (--allow-stage-publish: npm stage publish; a
 # maintainer still approves each version with 2FA). The packages: @webpodjs/tool-<name> for each scripts/tools/<name>
-# (tools.yml), the oxc bindings (oxc-wasip1.yml), @webpodjs/typescript-wasip1 (typescript-wasip1.yml); with names
+# (tools.yml), the oxc bindings (oxc-wasip1.yml), @webpodjs/typescript-wasip1 (typescript-wasip1.yml), @webpodjs/sqlite-wasm (sqlite-wasm.yml); with names
 # given, those only. One that npm has not got yet (a new tool, published by hand first) or that has a trusted publisher
 # already (npm trust list) is skipped. npm asks for 2FA at the first, in the browser (its URL; npm waits for it): the
 # page offers to skip it for the next 5 minutes, which covers the rest. Or --otp <code>, given to each call (a code
@@ -33,6 +33,7 @@ all() {
   done
   printf '%s oxc-wasip1.yml\n' @webpodjs/oxlint-binding-wasm32-wasi @webpodjs/oxfmt-binding-wasm32-wasi
   printf '%s typescript-wasip1.yml\n' @webpodjs/typescript-wasip1
+  printf '%s sqlite-wasm.yml\n' @webpodjs/sqlite-wasm
 }
 list=$(all)
 if [ $# -gt 0 ]; then

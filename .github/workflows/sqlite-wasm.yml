@@ -1,0 +1,110 @@
+name: SQLite wasm
+# SQLite's wasm build with better-sqlite3's features, @webpodjs/sqlite-wasm (scripts/sqlite-wasm/build.sh): a version
+# given, or each version build.sh has a recipe for that npm has not got, built twice to the same bytes, into an npm
+# tarball kept as a workflow artifact. On main it is then staged for publishing (the job publish: npm stage publish,
+# npm's trusted publishing); a maintainer approves it with 2FA (npm stage approve).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build (<SQLite version>-wp.<N>); empty: those of build.sh that npm has not got"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.v.outputs.versions }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: v
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          release='^[0-9]+\.[0-9]+\.[0-9]+-wp\.[0-9]+$'
+          if [ -n "$VERSION" ]; then
+            printf '%s\n' "$VERSION" | grep -Eq "$release" || { echo "not a version: $VERSION" >&2; exit 1; }
+            versions="$VERSION"
+          else
+            versions=""
+            # the recipes' version patterns (3.54.1-wp.*): their -wp.1 and up, the first npm has not got
+            for p in $(sed -n 's/^  \([0-9][0-9.]*\)-wp\.\*).*/\1/p' scripts/sqlite-wasm/build.sh); do
+              n=1
+              while [ -n "$(npm view "@webpodjs/sqlite-wasm@$p-wp.$n" version 2>/dev/null)" ]; do n=$((n + 1)); done
+              # a rebuild only when asked for (the recipe changed): otherwise the first one
+              [ "$n" = 1 ] && versions="$versions $p-wp.1"
+            done
+          fi
+          echo "versions=$(node -e 'console.log(JSON.stringify(process.argv.slice(1)))' $versions)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: versions
+    if: needs.versions.outputs.versions != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.versions.outputs.versions) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y tcl wabt
+      # the emsdk build.sh names for the version (it checks emcc's)
+      - id: emsdk
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -eu
+          v=$(sed -n "s/^  ${VERSION%-wp.*}-wp\.\*).* emsdk=\([0-9.]*\) .*/\1/p" scripts/sqlite-wasm/build.sh)
+          [ -n "$v" ] || { echo "no recipe for $VERSION" >&2; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ steps.emsdk.outputs.version }}
+          actions-cache-folder: emsdk-cache
+      - env:
+          VERSION: ${{ matrix.version }}
+        run: scripts/sqlite-wasm/build.sh "$VERSION" out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sqlite-wasm-${{ matrix.version }}
+          path: out/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    # Each tarball that built, staged for publishing (scripts/stage-publish.sh, npm's trusted publishing): a maintainer
+    # approves it with 2FA (npm stage list, npm stage approve <id>), which publishes it. Only main's runs.
+    if: ${{ !cancelled() && needs.build.result != 'skipped' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: npm install -g npm@^11.15.0 && npm stage --help > /dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sqlite-wasm-*
+          path: artifacts
+      - run: |
+          set -eu
+          for d in artifacts/*/; do
+            set -- "$d"*.tgz
+            [ -f "$1" ] || continue
+            scripts/stage-publish.sh "$d"SHA256SUMS "$@"
+          done

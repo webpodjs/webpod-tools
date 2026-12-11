@@ -161,7 +161,8 @@ setup_common() {
 # built for it (a shared memory takes no object without atomics), CRT_CWD_THREADS, WEBPOD_POSIX_THREADS and
 # WEBPOD_WASIX_THREADS, whose state is the process's under locks and a thread's where POSIX has it so (the signal mask,
 # h_errno; _REENTRANT in webpod-wasix-*.c), with webpod-wasix-thread.c: a new thread starts with its creator's signal
-# mask, through WEBPOD_WASIX_THREADS_LIBS' -Wl,--wrap=pthread_create. The same flags (WEBPOD_POSIX_CFLAGS,
+# mask, through WEBPOD_WASIX_THREADS_LIBS' -Wl,--wrap=pthread_create, and pthread_exit (its cleanup handlers through
+# --wrap=_pthread_cleanup_push and _pthread_cleanup_pop) and pthread_kill. The same flags (WEBPOD_POSIX_CFLAGS,
 # WEBPOD_WASIX_CFLAGS) and order.
 setup_common_threads() {
   t=$WORK/common-threads
@@ -177,7 +178,7 @@ setup_common_threads() {
   CRT_CWD_THREADS=$t/crt-cwd.o
   WEBPOD_POSIX_THREADS=$t/libwebpod-posix.a
   WEBPOD_WASIX_THREADS=$t/libwebpod-wasix.a
-  WEBPOD_WASIX_THREADS_LIBS="-Wl,--wrap=chdir -Wl,--wrap=pthread_create $WEBPOD_WASIX_THREADS"
+  WEBPOD_WASIX_THREADS_LIBS="-Wl,--wrap=chdir -Wl,--wrap=pthread_create -Wl,--wrap=_pthread_cleanup_push -Wl,--wrap=_pthread_cleanup_pop $WEBPOD_WASIX_THREADS"
   export CRT_CWD_THREADS WEBPOD_POSIX_THREADS WEBPOD_WASIX_THREADS WEBPOD_WASIX_THREADS_LIBS
 }
 

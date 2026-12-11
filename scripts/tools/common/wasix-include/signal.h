@@ -17,6 +17,9 @@ extern "C" {
 #define __NEED_uid_t
 #define __NEED_clock_t
 #define __NEED_sigset_t
+#ifdef _REENTRANT
+#define __NEED_pthread_t
+#endif
 #include <bits/alltypes.h>
 
 #define SIG_BLOCK 0
@@ -100,6 +103,10 @@ int siginterrupt(int, int);
 int sigsuspend(const sigset_t *);
 /* (sigprocmask: with threads, the thread's mask) */
 int pthread_sigmask(int, const sigset_t *__restrict, sigset_t *__restrict);
+#ifdef _REENTRANT
+/* (the threads build's: webpod-wasix-thread.c) */
+int pthread_kill(pthread_t, int);
+#endif
 
 #ifdef __cplusplus
 }

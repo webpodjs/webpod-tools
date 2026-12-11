@@ -145,7 +145,10 @@ ports are the pod's).
   `$WEBPOD_WASIX_THREADS_LIBS`, the same sources built for it (a shared memory takes no object without atomics), with
   `_REENTRANT`'s state: the dispositions, the timer, popen's children, mmap's mappings and the cwd under locks; the
   signal mask, the signals held and `h_errno` a thread's, and a new thread's mask its creator's
-  (`common/webpod-wasix-thread.c`, `-Wl,--wrap=pthread_create`). The single-threaded objects are what they were.
+  (`common/webpod-wasix-thread.c`, `-Wl,--wrap=pthread_create`); `pthread_exit` (its value, cleanup handlers through
+  `-Wl,--wrap=_pthread_cleanup_push` and `_pthread_cleanup_pop`, keys' destructors; the main thread's: the process
+  exits 0 at its last thread's end) and `pthread_kill`, which wasi-libc has not (wasix-include's pthread.h, signal.h).
+  The single-threaded objects are what they were.
   wasi-libc's threads have no `pthread_exit` (no unwinding without Wasm exceptions): a thread ends by returning. Its
   futex waits are in slices of 100 ms, between two a `sched_yield` where the runner gives the thread its signals, and a
   wait in which a handler ran answers EINTR (`sem_wait`'s), as on Linux; wasix-include's `<unistd.h>` says

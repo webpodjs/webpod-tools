@@ -7,6 +7,7 @@ The build recipes of webpod's tool packages, and the complete source of every ve
 | [`scripts/tools/`](scripts/tools/README.md) | `@webpodjs/tool-<name>`: git, ripgrep, jq, sqlite, coreutils, busybox, curl, cpython, pyodide, postgres, valkey, php, duckdb, pandoc, built for wasm32-wasip1 from their upstream source | [`tools.yml`](.github/workflows/tools.yml) |
 | [`scripts/oxc-wasip1/`](scripts/oxc-wasip1/README.md) | `@webpodjs/oxlint-binding-wasm32-wasi`, `@webpodjs/oxfmt-binding-wasm32-wasi` | [`oxc-wasip1.yml`](.github/workflows/oxc-wasip1.yml) |
 | [`scripts/typescript-wasip1/`](scripts/typescript-wasip1/README.md) | `@webpodjs/typescript-wasip1` | [`typescript-wasip1.yml`](.github/workflows/typescript-wasip1.yml) |
+| [`scripts/sqlite-wasm/`](scripts/sqlite-wasm/README.md) | `@webpodjs/sqlite-wasm`: SQLite's wasm build with better-sqlite3's features, for host mode's node:sqlite and better-sqlite3 | [`sqlite-wasm.yml`](.github/workflows/sqlite-wasm.yml) |
 
 webpod itself, whose host mode installs and runs these packages, is https://github.com/webpodjs/webpod. Paths in this
 repository's documents and comments that are not here (`docs/`, `packages/`, `crates/`, ...) are webpod's.
@@ -16,6 +17,7 @@ scripts/tools/build.sh <tool> <out> [--native]     # <out>/webpodjs-tool-<name>-
 node scripts/tools/common/test.mjs <tool> <out>    # its test.json: the wasm against the native build (--native)
 scripts/oxc-wasip1/build.sh oxlint_vX.Y.Z <out>
 scripts/typescript-wasip1/build.sh vX.Y.Z <out>
+scripts/sqlite-wasm/build.sh 3.54.1-wp.1 <out>      # needs its emsdk active
 ```
 
 ## Sources

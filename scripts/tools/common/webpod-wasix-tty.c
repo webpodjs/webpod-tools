@@ -2,7 +2,8 @@
  * tty_set (wasix_32v1's __wasi_tty_t: cols, rows, width, height, then stdin_tty, stdout_tty, stderr_tty, echo,
  * line_buffered, line_feeds), as a terminal of Linux's with what the runner's has: ECHO is its echo, ICANON its
  * line_buffered (node's raw mode on the host terminal when off); the other flags are kept as the program set them and
- * read back. TIOCGWINSZ (ioctl) is its size. A file descriptor that is no terminal: ENOTTY. */
+ * read back. TIOCGWINSZ (ioctl) is its size. A file descriptor that is no terminal: ENOTTY. (One terminal: the
+ * process's.) */
 #include <errno.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -26,8 +27,11 @@ int32_t __wasix_tty_set(int32_t tty) WASIX_IMPORT(tty_set);
 static struct termios kept;
 static int have;
 
+/* fd 0 to 2 as the runner says; another that is a character device without seeking (/dev/tty opened, as less and vi
+ * open it: isatty's test) the same terminal, when the process has one. */
 static int terminal(int fd, wasix_tty_t *t) {
-  if (fd < 0 || fd > 2 || __wasix_tty_get((int32_t)(uintptr_t)t) != 0) return 0;
+  if (fd < 0 || __wasix_tty_get((int32_t)(uintptr_t)t) != 0) return 0;
+  if (fd > 2) return (t->stdin_tty || t->stdout_tty || t->stderr_tty) && isatty(fd);
   return fd == 0 ? t->stdin_tty : fd == 1 ? t->stdout_tty : t->stderr_tty;
 }
 

@@ -13,6 +13,8 @@ configure() {
   make -C "$1" allnoconfig > "$1/config.log" 2>&1 || { cat "$1/config.log"; exit 1; }
   for s in $(grep -v '^#' "$2"); do sed -i "s/^# CONFIG_$s is not set$/CONFIG_$s=y/" "$1/.config"; done
   sed -i 's/^CONFIG_SH_IS_ASH=y$/# CONFIG_SH_IS_ASH is not set/; s/^# CONFIG_SH_IS_NONE is not set$/CONFIG_SH_IS_NONE=y/' "$1/.config"
+  # (allnoconfig's numbers are 0s, as less's FEATURE_LESS_MAXLINES, which it reads no line past: oldconfig's defaults)
+  sed -i '/^CONFIG_[A-Z0-9_]*=0$/d' "$1/.config"
   yes '' | make -C "$1" oldconfig >> "$1/config.log" 2>&1 || { cat "$1/config.log"; exit 1; }
   for s in $(grep -v '^#' "$2"); do grep -q "^CONFIG_$s=y$" "$1/.config" || die "busybox: CONFIG_$s is not in the config ($2)"; done
 }

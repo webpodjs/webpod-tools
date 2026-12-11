@@ -1,0 +1,89 @@
+diff -ruN a/Makefile b/Makefile
+--- a/Makefile	2026-12-11 16:32:07.455372764 +0000
++++ b/Makefile	2026-12-11 16:32:36.292767745 +0000
+@@ -488,7 +488,6 @@
+ 		procps/ \
+ 		runit/ \
+ 		selinux/ \
+-		shell/ \
+ 		sysklogd/ \
+ 		util-linux/ \
+ 		util-linux/volume_id/ \
+diff -ruN a/libbb/Kbuild.src b/libbb/Kbuild.src
+--- a/libbb/Kbuild.src	2026-12-11 16:32:07.457849985 +0000
++++ b/libbb/Kbuild.src	2026-12-11 16:32:36.292585162 +0000
+@@ -57,11 +57,6 @@
+ lib-y += make_directory.o
+ lib-y += makedev.o
+ lib-y += hash_md5_sha.o
+-lib-y += hash_sha1_x86-64.o
+-lib-y += hash_sha1_hwaccel_x86-64.o
+-lib-y += hash_sha1_hwaccel_x86-32.o
+-lib-y += hash_sha256_hwaccel_x86-64.o
+-lib-y += hash_sha256_hwaccel_x86-32.o
+ # Alternative (disabled) MD5 implementation
+ #lib-y += hash_md5prime.o
+ lib-y += messages.o
+diff -ruN a/libbb/vfork_daemon_rexec.c b/libbb/vfork_daemon_rexec.c
+--- a/libbb/vfork_daemon_rexec.c	2026-12-11 16:32:07.457839606 +0000
++++ b/libbb/vfork_daemon_rexec.c	2026-12-11 16:32:36.292842586 +0000
+@@ -173,6 +173,23 @@
+ 
+ /* This does a fork/exec in one call, using vfork().  Returns PID of new child,
+  * -1 for failure.  Runs argv[0], searching path if that has no / in it. */
++#ifdef __wasi__
++/* WASI has no fork or vfork: posix_spawnp (webpod's libwebpod-wasix, on the runner's proc_spawn3) */
++#include <spawn.h>
++pid_t FAST_FUNC spawn(char **argv)
++{
++	pid_t pid;
++	int err;
++
++	fflush_all();
++	err = posix_spawnp(&pid, argv[0], NULL, NULL, argv, environ);
++	if (err) {
++		errno = err;
++		return -1;
++	}
++	return pid;
++}
++#else
+ pid_t FAST_FUNC spawn(char **argv)
+ {
+ 	/* Compiler should not optimize stores here */
+@@ -212,6 +229,7 @@
+ 	}
+ 	return pid;
+ }
++#endif
+ 
+ /* Die with an error message if we can't spawn a child process. */
+ pid_t FAST_FUNC xspawn(char **argv)
+diff -ruN a/libbb/xfuncs_printf.c b/libbb/xfuncs_printf.c
+--- a/libbb/xfuncs_printf.c	2026-12-11 16:32:07.458715082 +0000
++++ b/libbb/xfuncs_printf.c	2026-12-11 16:41:37.587139810 +0000
+@@ -19,6 +19,9 @@
+  * xfunc_printf.c contains those which do.
+  */
+ #include "libbb.h"
++#ifdef __wasi__
++#include <wasi/api.h>
++#endif
+ 
+ 
+ /* All the functions starting with "x" call bb_error_msg_and_die() if they
+@@ -239,8 +242,14 @@
+ {
+ 	if (from == to)
+ 		return;
++#ifdef __wasi__
++	/* WASI preview 1's fd_renumber is this (dup2 then close), where it has no dup2 */
++	if (__wasi_fd_renumber(from, to) != 0)
++		bb_simple_perror_msg_and_die("can't duplicate file descriptor");
++#else
+ 	xdup2(from, to);
+ 	close(from);
++#endif
+ }
+ 
+ // Die with an error message if we can't write the entire buffer.

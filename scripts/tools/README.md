@@ -10,6 +10,7 @@ the manifest its runner reads, docs/host-exec.md). Each tool is a directory here
 | jq | `@webpodjs/tool-jq` | `jq` | 1.8.2 (release tarball) | MIT, ICU, BSD-2-Clause |
 | sqlite | `@webpodjs/tool-sqlite` | `sqlite3` | 3.54.1 (sqlite-autoconf) | public domain, Zlib |
 | coreutils | `@webpodjs/tool-coreutils` | `ls`, `cat`, `sort`, `sha256sum`, ... (uutils, multicall) | 0.13.0 (git tag) | MIT |
+| busybox | `@webpodjs/tool-busybox` | `awk`, `sed`, `grep`, `diff`, `patch`, `tar`, `gzip`, `xxd`, ... (abi wasip1), `find`, `xargs`, `less`, `vi` (abi wasix-lite): two programs of busybox's applets | 1.37.0 (release tarball) | GPL-2.0-only |
 | cpython | `@webpodjs/tool-cpython` | `python3.15`, `cpython` (CPython with zlib, bz2, lzma, sqlite3, decimal, ssl; abi "wasix-lite": subprocess, sockets; `python3` and `pip` are the Pyodide package's) | 3.15.2 (git tag) | PSF-2.0 and the libraries' |
 | git | `@webpodjs/tool-git` | `git` (abi wasix-lite: local commands, hooks, aliases, stash, gc; http(s) remotes through a JS remote helper, local and ssh ones) | 2.56.1 (release tarball) | GPL-2.0-only and the libraries' |
 | valkey | `@webpodjs/tool-valkey` | `valkey-server`, `valkey-cli` (also as `redis-server`, `redis-cli`) | 9.1.1 (valkey-wasm tag) | BSD-3-Clause, MIT |
@@ -106,7 +107,7 @@ ports are the pod's).
 - **`common/webpod-posix.c`**: what wasi-libc lacks that the tools call, answered as a system that cannot do it
   (`system()` fails with ENOSYS: a script must see that its command did not run). A program that calls more of POSIX
   (git) is built with `$WEBPOD_POSIX_CFLAGS`, the declarations of `common/include/` (webpod-posix.h, pwd.h, grp.h,
-  sys/wait.h, termios.h), and gets `webpod-posix-ext.c` and `webpod-posix-sig.c` from the same library: one user
+  sys/wait.h, termios.h with Linux's values, sys/ioctl.h's window size), and gets `webpod-posix-ext.c` and `webpod-posix-sig.c` from the same library: one user
   (root, `HOME`), temporary files, its own signals; fork, exec, kill of others, timers and terminals fail; chdir to
   the real path (wasi-libc keeps `..` in getcwd).
 - **`common/webpod-wasix-*.c`** (`libwebpod-wasix.a`, `$WEBPOD_WASIX_LIBS`): for a program of wasix-lite (host-exec's
@@ -115,6 +116,9 @@ ports are the pod's).
   other ids (root's), a `chdir` the runner follows; `signal`, `sigaction`, `sigprocmask`, `pthread_sigmask`, `raise`,
   `kill`, `alarm`, `setitimer` (the runner calls the export `__wasm_signal`); `poll` (a pipe without a reader is
   POLLOUT | POLLERR) and sleeping (EINTR) as Linux;
+  `tcgetattr` and `tcsetattr` on the runner's terminal (`tty_get`, `tty_set`: `ECHO` its echo, `ICANON` its line
+  buffering, the other flags kept as set), `ioctl`'s `TIOCGWINSZ` its size (common/wasix-include/sys/ioctl.h),
+  `sigsuspend` and `pause` (until a handler runs);
   `posix_spawn`, `posix_spawnp` (the child starts in `getcwd()`; its file actions; what is ignored stays ignored),
   `waitpid`, `wait`, `system` and `popen` (`/bin/sh -c`: the guest's shell) on the runner's spawn route;
   `socket`, `bind`, `listen`, `accept`, `accept4`, `connect`, `send`, `recv`, `sendto`, `recvfrom`, `shutdown`,

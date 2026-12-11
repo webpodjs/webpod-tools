@@ -41,6 +41,8 @@ static _Thread_local sigset_t blocked, pending;
 #define ACTIONS_LOCK() (void)0
 #define ACTIONS_UNLOCK() (void)0
 static sigset_t blocked, pending;
+/* the handlers that ran (sigsuspend waits for one) */
+static unsigned handled;
 #endif
 
 static int valid(int sig) { return sig > 0 && sig < _NSIG; }
@@ -122,9 +124,7 @@ static int deliver(int sig) {
   if (!(a.sa_flags & SA_NODEFER)) sigaddset(&blocked, sig);
   sigdelset(&blocked, SIGKILL);
   sigdelset(&blocked, SIGSTOP);
-#ifdef _REENTRANT
   handled++;
-#endif
   if (a.sa_flags & SA_SIGINFO) {
     siginfo_t si;
     memset(&si, 0, sizeof si);
@@ -353,4 +353,25 @@ unsigned alarm(unsigned seconds) {
   v.it_value.tv_sec = seconds;
   if (setitimer(ITIMER_REAL, &v, &old)) return 0;
   return (unsigned)(old.it_value.tv_sec + !!old.it_value.tv_usec);
+}
+
+/* Waits with mask as the signal mask until a handler runs (the runner's wait ends with EINTR as a signal comes), then
+ * the mask as it was; -1 and EINTR, as Linux's. pause is sigsuspend of the mask as it is. */
+int sigsuspend(const sigset_t *mask) {
+  sigset_t old;
+  unsigned before = handled;
+  sigprocmask(SIG_SETMASK, mask, &old);
+  while (handled == before) {
+    struct timespec ts = {3600, 0};
+    nanosleep(&ts, NULL);
+  }
+  sigprocmask(SIG_SETMASK, &old, NULL);
+  errno = EINTR;
+  return -1;
+}
+
+int pause(void) {
+  sigset_t mask;
+  sigprocmask(SIG_BLOCK, NULL, &mask);
+  return sigsuspend(&mask);
 }

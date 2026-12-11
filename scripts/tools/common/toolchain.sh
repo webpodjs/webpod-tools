@@ -149,7 +149,9 @@ setup_common() {
   for f in fd poll proc signal spawn time sock netdb stat mman; do
     $WASI_CC $WASI_CFLAGS $WEBPOD_WASIX_CFLAGS -c "$TOOLS/common/webpod-wasix-$f.c" -o "$WORK/common/webpod-wasix-$f.o"
   done
-  rm -f "$WORK/common/libwebpod-wasix.a" && $WASI_AR rcs "$WORK/common/libwebpod-wasix.a" "$WORK/common/webpod-wasix-fd.o" "$WORK/common/webpod-wasix-poll.o" "$WORK/common/webpod-wasix-proc.o" "$WORK/common/webpod-wasix-signal.o" "$WORK/common/webpod-wasix-spawn.o" "$WORK/common/webpod-wasix-time.o" "$WORK/common/webpod-wasix-sock.o" "$WORK/common/webpod-wasix-netdb.o" "$WORK/common/webpod-wasix-stat.o" "$WORK/common/webpod-wasix-mman.o"
+  # (the terminal's: webpod-posix's termios.h and sys/ioctl.h too)
+  $WASI_CC $WASI_CFLAGS $WEBPOD_WASIX_CFLAGS -I"$TOOLS/common/include" -c "$TOOLS/common/webpod-wasix-tty.c" -o "$WORK/common/webpod-wasix-tty.o"
+  rm -f "$WORK/common/libwebpod-wasix.a" && $WASI_AR rcs "$WORK/common/libwebpod-wasix.a" "$WORK/common/webpod-wasix-fd.o" "$WORK/common/webpod-wasix-poll.o" "$WORK/common/webpod-wasix-proc.o" "$WORK/common/webpod-wasix-signal.o" "$WORK/common/webpod-wasix-spawn.o" "$WORK/common/webpod-wasix-time.o" "$WORK/common/webpod-wasix-sock.o" "$WORK/common/webpod-wasix-netdb.o" "$WORK/common/webpod-wasix-stat.o" "$WORK/common/webpod-wasix-mman.o" "$WORK/common/webpod-wasix-tty.o"
   WEBPOD_WASIX=$WORK/common/libwebpod-wasix.a
   WEBPOD_WASIX_LIBS="-Wl,--wrap=chdir $WEBPOD_WASIX"
   export CRT_CWD WEBPOD_POSIX WEBPOD_POSIX_CFLAGS WEBPOD_WASIX WEBPOD_WASIX_CFLAGS WEBPOD_WASIX_LIBS
@@ -170,7 +172,8 @@ setup_common_threads() {
   for f in fd poll proc signal spawn time sock netdb stat mman thread; do
     $WASI_CC_THREADS $WASI_CFLAGS $WEBPOD_WASIX_CFLAGS -c "$TOOLS/common/webpod-wasix-$f.c" -o "$t/webpod-wasix-$f.o"
   done
-  rm -f "$t/libwebpod-wasix.a" && $WASI_AR rcs "$t/libwebpod-wasix.a" "$t/webpod-wasix-fd.o" "$t/webpod-wasix-poll.o" "$t/webpod-wasix-proc.o" "$t/webpod-wasix-signal.o" "$t/webpod-wasix-spawn.o" "$t/webpod-wasix-time.o" "$t/webpod-wasix-sock.o" "$t/webpod-wasix-netdb.o" "$t/webpod-wasix-stat.o" "$t/webpod-wasix-mman.o" "$t/webpod-wasix-thread.o"
+  $WASI_CC_THREADS $WASI_CFLAGS $WEBPOD_WASIX_CFLAGS -I"$TOOLS/common/include" -c "$TOOLS/common/webpod-wasix-tty.c" -o "$t/webpod-wasix-tty.o"
+  rm -f "$t/libwebpod-wasix.a" && $WASI_AR rcs "$t/libwebpod-wasix.a" "$t/webpod-wasix-fd.o" "$t/webpod-wasix-poll.o" "$t/webpod-wasix-proc.o" "$t/webpod-wasix-signal.o" "$t/webpod-wasix-spawn.o" "$t/webpod-wasix-time.o" "$t/webpod-wasix-sock.o" "$t/webpod-wasix-netdb.o" "$t/webpod-wasix-stat.o" "$t/webpod-wasix-mman.o" "$t/webpod-wasix-thread.o" "$t/webpod-wasix-tty.o"
   CRT_CWD_THREADS=$t/crt-cwd.o
   WEBPOD_POSIX_THREADS=$t/libwebpod-posix.a
   WEBPOD_WASIX_THREADS=$t/libwebpod-wasix.a

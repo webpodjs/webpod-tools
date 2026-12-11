@@ -97,6 +97,7 @@ int sigprocmask(int, const sigset_t *__restrict, sigset_t *__restrict);
 int sigaction(int, const struct sigaction *__restrict, struct sigaction *__restrict);
 int sigpending(sigset_t *);
 int siginterrupt(int, int);
+int sigsuspend(const sigset_t *);
 /* (sigprocmask: with threads, the thread's mask) */
 int pthread_sigmask(int, const sigset_t *__restrict, sigset_t *__restrict);
 

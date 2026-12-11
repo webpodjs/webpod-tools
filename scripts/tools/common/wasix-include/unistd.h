@@ -22,6 +22,7 @@ uid_t geteuid(void);
 gid_t getgid(void);
 gid_t getegid(void);
 unsigned alarm(unsigned);
+int pause(void);
 #ifdef __cplusplus
 }
 #endif

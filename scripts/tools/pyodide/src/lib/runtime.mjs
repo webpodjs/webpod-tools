@@ -92,15 +92,22 @@ const mounts = (cwd, env) => {
 
 /**
  * The command's path: wpm's launcher of it on PATH (its first line "#!/usr/bin/env node", then "// webpod:tool <this
- * package's directory> <command>"), which stays when the package is updated; else this package's bin/python.mjs.
+ * package's directory, relative to the launcher's> <command>", as webpod's tools/resolve.js writes it: an absolute one
+ * too), which stays when the package is updated; else this package's bin/python.mjs. (The marker's directory was taken
+ * for an absolute one only: sys.executable was bin/python.mjs, which VS Code's Python extension does not take for an
+ * interpreter.)
  */
 function launcherOf(command) {
+  const pkg = [PKG, fs.realpathSync(PKG)];
   for (const dir of (process.env.PATH ?? "").split(":")) {
     if (!dir) continue;
     const p = path.join(dir, command);
     try {
-      const head = fs.readFileSync(p, "utf8").slice(0, 4096);
-      if (head.includes("// webpod:tool " + PKG + " ") || head.includes("// webpod:tool " + fs.realpathSync(PKG) + " ")) return p;
+      const lines = fs.readFileSync(p, "utf8").slice(0, 4096).split("\n");
+      const m = lines[0].startsWith("#!") && /^\/\/ webpod:tool (.+) (\S+)$/.exec(lines[1] ?? "");
+      if (!m || m[2] !== command) continue;
+      const at = path.resolve(path.dirname(p), m[1]);
+      if (pkg.includes(at) || pkg.includes(fs.realpathSync(at))) return p;
     } catch {}
   }
   return path.join(PKG, "bin", "python.mjs");

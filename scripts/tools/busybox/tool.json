@@ -1,0 +1,167 @@
+{
+  "name": "busybox",
+  "version": "1.37.0",
+  "revision": 1,
+  "title": "BusyBox",
+  "summary": "the Swiss Army knife of embedded Linux: awk, sed, grep, diff, patch, find, xargs, less, vi, tar, gzip, ...",
+  "license": "GPL-2.0-only",
+  "homepage": "https://busybox.net",
+  "source": {
+    "url": "https://busybox.net/downloads/busybox-1.37.0.tar.bz2",
+    "sha256": "3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4"
+  },
+  "notes": [
+    "Built from the release tarball, as two programs of busybox's applets: `bin/busybox.wasm` (abi wasip1: awk, sed, grep, egrep, fgrep, diff, patch, cmp, hexdump, xxd, strings, gzip, gunzip, zcat, bzip2, bunzip2, bzcat, unzip, tar: none of them starts a process or needs the terminal, so each runs on the light WASI runner alone) and `bin/busybox-wasix.wasm` (abi wasix-lite: find, xargs, less, vi, which start processes or drive the terminal: on webpod's wasix-lite runner, with libwebpod-wasix's posix_spawn, the terminal's tcgetattr / tcsetattr and window size, and signals). Their config is `applets-wasip1.txt` and `applets-wasix.txt` on top of allnoconfig; no shell (the pod's sh is the guest's, or webpod's host shell in a pod without a guest).",
+    "`wasi.patch`: libbb's spawn (find -exec, xargs) on posix_spawnp instead of vfork; libbb's x86 SHA assembly and the shells left out of the build. `include/` and `compat.c`: what wasi-libc has not got that libbb calls (paths.h, mntent.h, sys/sysmacros.h, sys/statfs.h, net/if.h; ownership as root's, chown succeeds; mknod, chroot, setsid and the like fail). setjmp and longjmp (libbb's error exits, vi) are WebAssembly's exception handling (`-mllvm -wasm-enable-sjlj`).",
+    "tar has no compressor of its own (`-z`, `-j` fork one): `gunzip -c x.tar.gz | tar x` or `tar c . | gzip`. WASI has no modes or owners to set: tar keeps none, `cp`-like modes are not kept. Local time is UTC (wasi-libc has no time zones).",
+    "Its commands come after the image's own in PATH (`shadow: false`): the guest's busybox programs stay the image's, and these run where there are none (a pod without a guest).",
+    "GPL-2.0: the complete source (the release tarball and the recipe) is `webpodjs-tool-busybox-<version>-source.tar`, made by the same build and published with the package.",
+    "In the guest (no host mode) a command is the image's own (guestRun \"path\"; Alpine's are busybox's)."
+  ],
+  "webpod": {
+    "abi": "wasip1",
+    "shadow": false,
+    "commands": {
+      "awk": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "awk",
+        "cwd": "chdir"
+      },
+      "bunzip2": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "bunzip2",
+        "cwd": "chdir"
+      },
+      "bzcat": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "bzcat",
+        "cwd": "chdir"
+      },
+      "bzip2": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "bzip2",
+        "cwd": "chdir"
+      },
+      "cmp": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "cmp",
+        "cwd": "chdir"
+      },
+      "diff": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "diff",
+        "cwd": "chdir"
+      },
+      "egrep": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "egrep",
+        "cwd": "chdir"
+      },
+      "fgrep": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "fgrep",
+        "cwd": "chdir"
+      },
+      "grep": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "grep",
+        "cwd": "chdir"
+      },
+      "gunzip": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "gunzip",
+        "cwd": "chdir"
+      },
+      "gzip": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "gzip",
+        "cwd": "chdir"
+      },
+      "hexdump": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "hexdump",
+        "cwd": "chdir"
+      },
+      "patch": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "patch",
+        "cwd": "chdir"
+      },
+      "sed": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "sed",
+        "cwd": "chdir"
+      },
+      "strings": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "strings",
+        "cwd": "chdir"
+      },
+      "tar": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "tar",
+        "cwd": "chdir"
+      },
+      "unzip": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "unzip",
+        "cwd": "chdir"
+      },
+      "xxd": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "xxd",
+        "cwd": "chdir"
+      },
+      "zcat": {
+        "wasm": "bin/busybox.wasm",
+        "argv0": "zcat",
+        "cwd": "chdir"
+      },
+      "find": {
+        "abi": "wasix-lite",
+        "wasm": "bin/busybox-wasix.wasm",
+        "argv0": "find",
+        "cwd": "chdir",
+        "needs": {
+          "stdin": true,
+          "spawn": true
+        }
+      },
+      "less": {
+        "abi": "wasix-lite",
+        "wasm": "bin/busybox-wasix.wasm",
+        "argv0": "less",
+        "cwd": "chdir",
+        "needs": {
+          "stdin": true,
+          "spawn": true
+        }
+      },
+      "vi": {
+        "abi": "wasix-lite",
+        "wasm": "bin/busybox-wasix.wasm",
+        "argv0": "vi",
+        "cwd": "chdir",
+        "needs": {
+          "stdin": true,
+          "spawn": true
+        }
+      },
+      "xargs": {
+        "abi": "wasix-lite",
+        "wasm": "bin/busybox-wasix.wasm",
+        "argv0": "xargs",
+        "cwd": "chdir",
+        "needs": {
+          "stdin": true,
+          "spawn": true
+        }
+      }
+    },
+    "needs": {
+      "stdin": true
+    },
+    "guestRun": "path",
+    "memoryMB": 64
+  }
+}

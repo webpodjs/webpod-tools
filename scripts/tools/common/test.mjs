@@ -11,7 +11,8 @@
 // hostOnly ones (what only host mode does as natively: its host processes with the wasm) are only the project's.
 // A tool of abi wasix-lite (git: its processes, docs/design/wasix-lite.md) runs on host mode's runner only, node's WASI
 // has no wasix_32v1: here each case runs on the native build alone (its exit code as the case says), and --project
-// compares the wasm with it, the cases' verify commands too (case.mjs --verify: run by each mode's own build).
+// compares the wasm with it, the cases' verify commands too (case.mjs --verify: run by each mode's own build). A tool
+// with commands of both (busybox's two programs): a case is wasix-lite's when one of its commands is.
 // TOOLS_ONLY=<case>,<case>: those. A case of "threads": true is a threads build's (its wasm imports wasi-threads'
 // thread-spawn: docs/design/wasix-lite.md §2.4), left out for a build without.
 import { spawnSync } from "node:child_process";
@@ -35,6 +36,8 @@ writeFileSync(join(dir, "cases.json"), JSON.stringify(spec, null, 1));
 // The package as it is published: its tarball, unpacked (what is not in package.json's files is not there).
 const meta = JSON.parse(readFileSync(join(tools, tool, "tool.json"), "utf8"));
 const wasix = Object.values(meta.webpod.commands).some((c) => (c.abi ?? meta.webpod.abi) === "wasix-lite");
+const wasixCommand = (cmd) => { const d = meta.webpod.commands[cmd]; return !!d && (d.abi ?? meta.webpod.abi) === "wasix-lite"; };
+const wasixCase = (c) => wasix && (Object.values(meta.webpod.commands).every((d) => (d.abi ?? meta.webpod.abi) === "wasix-lite") || [c.cmd, ...(c.before ?? [])].some((x) => Array.isArray(x) && wasixCommand(x[0])));
 const tgz = join(out, "webpodjs-tool-" + meta.name + "-" + meta.version + "-wp." + meta.revision + ".tgz");
 mkdirSync(join(dir, "pkg"));
 const untar = spawnSync("tar", ["-xzf", tgz, "-C", join(dir, "pkg"), "--strip-components=1"], { encoding: "utf8" });
@@ -76,7 +79,8 @@ for (const c of cases) {
     const r = spawnSync(process.execPath, ["case.mjs", mode, c.name], { cwd: dir, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28 });
     return { code: r.status, out: r.stdout, err: r.stderr, ms: Date.now() - t0 };
   };
-  const n = run("native"), w = wasix ? null : run("wasm");
+  const cw = wasixCase(c);
+  const n = run("native"), w = cw ? null : run("wasm");
   // verify: commands of the native build run afterwards in each mode's work directory (git fsck of the repository the
   // wasm wrote); they must succeed and print the same in both.
   const verify = (mode) => (c.verify ?? []).map(([cmd, ...args]) => {
@@ -86,7 +90,7 @@ for (const c of cases) {
     return { code: r.status, out: (r.stdout + r.stderr).split(wd).join("<dir>") };
   });
   const nv = verify("native");
-  if (wasix) {
+  if (cw) {
     const ok = n.code === (c.code ?? 0) && nv.every((v) => v.code === 0);
     if (!ok) failed++;
     console.log((ok ? "ok   " : "FAIL ") + tool + " " + c.name + ": native exit " + n.code + ", " + n.ms + " ms"

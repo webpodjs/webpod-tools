@@ -86,5 +86,23 @@ int webpod_chdir(const char *path) {
 }
 
 char *getpass(const char *prompt) { (void)prompt; errno = ENOTTY; return NULL; }
-int tcgetattr(int fd, struct termios *t) { (void)fd; (void)t; errno = ENOTTY; return -1; }
-int tcsetattr(int fd, int action, const struct termios *t) { (void)fd; (void)action; (void)t; errno = ENOTTY; return -1; }
+/* No terminals (weak: a program of wasix-lite has libwebpod-wasix's, on the runner's terminal). */
+__attribute__((__weak__)) int tcgetattr(int fd, struct termios *t) { (void)fd; (void)t; errno = ENOTTY; return -1; }
+__attribute__((__weak__)) int tcsetattr(int fd, int action, const struct termios *t) { (void)fd; (void)action; (void)t; errno = ENOTTY; return -1; }
+__attribute__((__weak__)) int tcflush(int fd, int queue) { (void)fd; (void)queue; errno = ENOTTY; return -1; }
+__attribute__((__weak__)) int tcdrain(int fd) { (void)fd; errno = ENOTTY; return -1; }
+__attribute__((__weak__)) int tcflow(int fd, int action) { (void)fd; (void)action; errno = ENOTTY; return -1; }
+__attribute__((__weak__)) int tcsendbreak(int fd, int duration) { (void)fd; (void)duration; errno = ENOTTY; return -1; }
+void cfmakeraw(struct termios *t) {
+  t->c_iflag &= ~(tcflag_t)(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL | IXON);
+  t->c_oflag &= ~(tcflag_t)OPOST;
+  t->c_lflag &= ~(tcflag_t)(ECHO | ECHONL | ICANON | ISIG | IEXTEN);
+  t->c_cflag = (t->c_cflag & ~(tcflag_t)(CSIZE | PARENB)) | CS8;
+  t->c_cc[VMIN] = 1;
+  t->c_cc[VTIME] = 0;
+}
+speed_t cfgetospeed(const struct termios *t) { return t->c_ospeed; }
+speed_t cfgetispeed(const struct termios *t) { return t->c_ispeed; }
+int cfsetospeed(struct termios *t, speed_t s) { t->c_ospeed = s; return 0; }
+int cfsetispeed(struct termios *t, speed_t s) { t->c_ispeed = s; return 0; }
+int cfsetspeed(struct termios *t, speed_t s) { t->c_ispeed = t->c_ospeed = s; return 0; }

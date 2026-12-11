@@ -1,0 +1,393 @@
+{
+  "files": {
+    "a.txt": "apple 3\nbanana 5\ncherry 7\nApple pie\ndate 11\n",
+    "b.txt": "apple 3\nbanana 6\ncherry 7\nelderberry 13\n",
+    "csv.txt": "name,age,city\nann,31,Oslo\nbob,25,Rome\ncid,40,Lima\n",
+    "dir/one.txt": "one\nfind me\n",
+    "dir/sub/two.txt": "two\n",
+    "dir/sub/three.md": "three find me\n",
+    "dir2/one.txt": "one\nfound me\n",
+    "dir2/sub/two.txt": "two\n",
+    "fix.patch": "--- a.txt\n+++ a.txt\n@@ -1,3 +1,3 @@\n apple 3\n-banana 5\n+banana 50\n cherry 7\n",
+    "bin.dat": "\u0000\u0001ELF\u0000hello strings\u0000\u0002tiny\u0000another string here\n",
+    "list.txt": "x y\nz\n"
+  },
+  "cases": [
+    {
+      "name": "grep-n",
+      "cmd": [
+        "grep",
+        "-n",
+        "an",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "grep-c-i",
+      "cmd": [
+        "grep",
+        "-c",
+        "-i",
+        "apple",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "grep-v",
+      "cmd": [
+        "grep",
+        "-v",
+        "a",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "grep-o-E",
+      "cmd": [
+        "grep",
+        "-oE",
+        "[0-9]+",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "grep-r",
+      "cmd": [
+        "grep",
+        "-rn",
+        "find me",
+        "dir"
+      ],
+      "compare": "code"
+    },
+    {
+      "name": "grep-context",
+      "cmd": [
+        "grep",
+        "-C1",
+        "cherry",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "grep-none",
+      "cmd": [
+        "grep",
+        "zzz",
+        "a.txt"
+      ],
+      "code": 1
+    },
+    {
+      "name": "egrep",
+      "cmd": [
+        "egrep",
+        "^(apple|date)",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "fgrep",
+      "cmd": [
+        "fgrep",
+        "e 1",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "grep-stdin",
+      "cmd": [
+        "grep",
+        "b"
+      ],
+      "stdin": "abc\nxyz\nbcd\n"
+    },
+    {
+      "name": "sed-s",
+      "cmd": [
+        "sed",
+        "s/a/A/g",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "sed-n-p",
+      "cmd": [
+        "sed",
+        "-n",
+        "2,3p",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "sed-d",
+      "cmd": [
+        "sed",
+        "-e",
+        "/^A/d",
+        "-e",
+        "s/ [0-9]*$//",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "sed-regex-groups",
+      "cmd": [
+        "sed",
+        "-E",
+        "s/^([a-z]+) ([0-9]+)$/\\2:\\1/",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "sed-stdin",
+      "cmd": [
+        "sed",
+        "y/abc/xyz/"
+      ],
+      "stdin": "aabbcc\n"
+    },
+    {
+      "name": "awk-sum",
+      "cmd": [
+        "awk",
+        "{ s += $2 } END { print s, NR }",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "awk-F",
+      "cmd": [
+        "awk",
+        "-F,",
+        "NR > 1 { printf \"%-4s %3d\\n\", $1, $2 }",
+        "csv.txt"
+      ]
+    },
+    {
+      "name": "awk-func",
+      "cmd": [
+        "awk",
+        "function sq(x) { return x * x } { print sq($2), toupper($1), length($1) }",
+        "b.txt"
+      ]
+    },
+    {
+      "name": "awk-arrays",
+      "cmd": [
+        "awk",
+        "{ n[substr($1, 1, 1)]++ } END { for (k in n) c++; print c; print n[\"a\"] }",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "awk-split-sub",
+      "cmd": [
+        "awk",
+        "BEGIN { n = split(\"a:b:c\", p, \":\"); s = \"hello\"; gsub(/l/, \"L\", s); print n, p[3], s, index(s, \"L\"), sprintf(\"%05.1f\", 3.14159) }"
+      ]
+    },
+    {
+      "name": "diff-u",
+      "cmd": [
+        "diff",
+        "-u",
+        "a.txt",
+        "b.txt"
+      ],
+      "code": 1,
+      "compare": "code"
+    },
+    {
+      "name": "diff-same",
+      "cmd": [
+        "diff",
+        "a.txt",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "diff-r",
+      "cmd": [
+        "diff",
+        "-r",
+        "dir",
+        "dir2"
+      ],
+      "code": 1,
+      "compare": "code"
+    },
+    {
+      "name": "cmp",
+      "cmd": [
+        "cmp",
+        "a.txt",
+        "b.txt"
+      ],
+      "code": 1
+    },
+    {
+      "name": "cmp-same",
+      "cmd": [
+        "cmp",
+        "a.txt",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "patch",
+      "cmd": [
+        "patch",
+        "-p0"
+      ],
+      "stdin": "--- a.txt\n+++ a.txt\n@@ -1,3 +1,3 @@\n apple 3\n-banana 5\n+banana 50\n cherry 7\n"
+    },
+    {
+      "name": "hexdump-C",
+      "cmd": [
+        "hexdump",
+        "-C",
+        "a.txt"
+      ]
+    },
+    {
+      "name": "xxd",
+      "cmd": [
+        "xxd",
+        "b.txt"
+      ]
+    },
+    {
+      "name": "xxd-p",
+      "cmd": [
+        "xxd",
+        "-p",
+        "csv.txt"
+      ]
+    },
+    {
+      "name": "strings",
+      "cmd": [
+        "strings",
+        "bin.dat"
+      ]
+    },
+    {
+      "name": "gzip-roundtrip",
+      "before": [
+        [
+          "gzip",
+          "-k",
+          "a.txt"
+        ]
+      ],
+      "cmd": [
+        "gunzip",
+        "-c",
+        "a.txt.gz"
+      ]
+    },
+    {
+      "name": "zcat",
+      "before": [
+        [
+          "gzip",
+          "b.txt"
+        ]
+      ],
+      "cmd": [
+        "zcat",
+        "b.txt.gz"
+      ]
+    },
+    {
+      "name": "bzip2-roundtrip",
+      "before": [
+        [
+          "bzip2",
+          "-k",
+          "csv.txt"
+        ]
+      ],
+      "cmd": [
+        "bzcat",
+        "csv.txt.bz2"
+      ]
+    },
+    {
+      "name": "tar-list",
+      "before": [
+        [
+          "tar",
+          "-cf",
+          "x.tar",
+          "dir/one.txt",
+          "dir/sub/two.txt"
+        ]
+      ],
+      "cmd": [
+        "tar",
+        "-tf",
+        "x.tar"
+      ]
+    },
+    {
+      "name": "tar-extract",
+      "before": [
+        [
+          "tar",
+          "-cf",
+          "x.tar",
+          "a.txt"
+        ],
+        [
+          "gzip",
+          "-f",
+          "a.txt"
+        ]
+      ],
+      "cmd": [
+        "tar",
+        "-xvf",
+        "x.tar"
+      ]
+    },
+    {
+      "name": "find-name",
+      "cmd": [
+        "find",
+        "dir",
+        "-name",
+        "*.txt"
+      ],
+      "compare": "code"
+    },
+    {
+      "name": "find-exec",
+      "cmd": [
+        "find",
+        "dir/sub",
+        "-name",
+        "two.txt",
+        "-exec",
+        "grep",
+        "-c",
+        "two",
+        "{}",
+        ";"
+      ],
+      "compare": "code"
+    },
+    {
+      "name": "xargs",
+      "cmd": [
+        "xargs",
+        "grep",
+        "-l",
+        "one"
+      ],
+      "stdin": "dir/one.txt\ndir/sub/two.txt\n",
+      "compare": "code"
+    }
+  ]
+}

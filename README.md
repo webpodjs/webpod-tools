@@ -4,7 +4,7 @@ The build recipes of webpod's tool packages, and the complete source of every ve
 
 | Directory | Packages | Workflow |
 |---|---|---|
-| [`scripts/tools/`](scripts/tools/README.md) | `@webpodjs/tool-<name>`: git, ripgrep, jq, sqlite, coreutils, curl, cpython, pyodide, postgres, valkey, php, duckdb, pandoc, built for wasm32-wasip1 from their upstream source | [`tools.yml`](.github/workflows/tools.yml) |
+| [`scripts/tools/`](scripts/tools/README.md) | `@webpodjs/tool-<name>`: git, ripgrep, jq, sqlite, coreutils, busybox, curl, cpython, pyodide, postgres, valkey, php, duckdb, pandoc, built for wasm32-wasip1 from their upstream source | [`tools.yml`](.github/workflows/tools.yml) |
 | [`scripts/oxc-wasip1/`](scripts/oxc-wasip1/README.md) | `@webpodjs/oxlint-binding-wasm32-wasi`, `@webpodjs/oxfmt-binding-wasm32-wasi` | [`oxc-wasip1.yml`](.github/workflows/oxc-wasip1.yml) |
 | [`scripts/typescript-wasip1/`](scripts/typescript-wasip1/README.md) | `@webpodjs/typescript-wasip1` | [`typescript-wasip1.yml`](.github/workflows/typescript-wasip1.yml) |
 

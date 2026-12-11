@@ -11,7 +11,7 @@ the manifest its runner reads, docs/host-exec.md). Each tool is a directory here
 | sqlite | `@webpodjs/tool-sqlite` | `sqlite3` | 3.54.1 (sqlite-autoconf) | public domain, Zlib |
 | coreutils | `@webpodjs/tool-coreutils` | `ls`, `cat`, `sort`, `sha256sum`, ... (uutils, multicall) | 0.13.0 (git tag) | MIT |
 | busybox | `@webpodjs/tool-busybox` | `awk`, `sed`, `grep`, `diff`, `patch`, `tar`, `gzip`, `xxd`, ... (abi wasip1), `find`, `xargs`, `less`, `vi` (abi wasix-lite): two programs of busybox's applets | 1.37.0 (release tarball) | GPL-2.0-only |
-| cpython | `@webpodjs/tool-cpython` | `python3.15`, `cpython` (CPython with zlib, bz2, lzma, sqlite3, decimal, ssl; abi "wasix-lite": subprocess, sockets; `python3` and `pip` are the Pyodide package's) | 3.15.2 (git tag) | PSF-2.0 and the libraries' |
+| cpython | `@webpodjs/tool-cpython` | `python3.15`, `cpython`, `pip3.15` (CPython with zlib, bz2, lzma, sqlite3, decimal, ssl and its own pip; abi "wasix-lite": subprocess, sockets; `python3` and `pip` are the Pyodide package's) | 3.15.2 (git tag) | PSF-2.0 and the libraries' |
 | git | `@webpodjs/tool-git` | `git` (abi wasix-lite: local commands, hooks, aliases, stash, gc; http(s) remotes through a JS remote helper, local and ssh ones) | 2.56.1 (release tarball) | GPL-2.0-only and the libraries' |
 | valkey | `@webpodjs/tool-valkey` | `valkey-server`, `valkey-cli` (also as `redis-server`, `redis-cli`) | 9.1.1 (valkey-wasm tag) | BSD-3-Clause, MIT |
 | postgres | `@webpodjs/tool-postgres` | `postgres`, `initdb`, `psql`, `pg_isready` (PGlite) | 19.0 (PGlite 0.6.1, npm) | Apache-2.0 OR PostgreSQL |

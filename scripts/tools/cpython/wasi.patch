@@ -30,7 +30,7 @@ diff --git a/Lib/subprocess.py b/Lib/subprocess.py
 diff --git a/Lib/os.py b/Lib/os.py
 --- a/Lib/os.py
 +++ b/Lib/os.py
-@@ -1215,3 +1215,12 @@
+@@ -1215,3 +1215,23 @@
  else:
      # Just an alias to cpu_count() (same docstring)
      process_cpu_count = cpu_count
@@ -43,6 +43,61 @@ diff --git a/Lib/os.py b/Lib/os.py
 +        kill(pgid, signal)
 +
 +    __all__.append("killpg")
++
++if sys.platform == "wasi" and not _exists("umask"):
++    # (webpod's build: WASI has no umask; pip, shutil and tempfile's callers read it to choose files' modes)
++    _umask = [0o022]
++
++    def umask(mask, /):
++        """Set the current numeric umask and return the previous umask. On WASI the mask is kept, not applied."""
++        old, _umask[0] = _umask[0], mask & 0o777
++        return old
++
++    __all__.append("umask")
+diff --git a/Lib/ensurepip/__init__.py b/Lib/ensurepip/__init__.py
+--- a/Lib/ensurepip/__init__.py
++++ b/Lib/ensurepip/__init__.py
+@@ -54,6 +54,9 @@
+ def _get_pip_version():
+     with _get_pip_whl_path_ctx() as bundled_wheel_path:
+         wheel_name = bundled_wheel_path.name
++        if not wheel_name.startswith('pip-'):
++            # (webpod's build: the standard library is a zip, whose wheel as_file() gives as a temporary file)
++            return _PIP_VERSION
+         return (
+             # Extract '21.2.4' from 'pip-21.2.4-py3-none-any.whl'
+             wheel_name.
+@@ -165,7 +168,12 @@
+         # additional paths that need added to sys.path
+         tmpdir_path = Path(tmpdir)
+         with _get_pip_whl_path_ctx() as bundled_wheel_path:
+-            tmp_wheel_path = tmpdir_path / bundled_wheel_path.name
++            # (webpod's build: from the zipped standard library, as_file() gives a temporary file of another name, which
++            # pip's --find-links takes for no wheel)
++            wheel_name = bundled_wheel_path.name
++            if not wheel_name.startswith('pip-'):
++                wheel_name = f'pip-{_PIP_VERSION}-py3-none-any.whl'
++            tmp_wheel_path = tmpdir_path / wheel_name
+             copy2(bundled_wheel_path, tmp_wheel_path)
+ 
+         # Construct the arguments to be passed to the pip command
+diff --git a/Lib/venv/__init__.py b/Lib/venv/__init__.py
+--- a/Lib/venv/__init__.py
++++ b/Lib/venv/__init__.py
+@@ -158,6 +158,13 @@
+         context.prompt = self.prompt if self.prompt is not None else context.env_name
+         create_if_needed(env_dir)
+         executable = sys._base_executable
++        if sys.platform == 'wasi':
++            # (webpod's build: the interpreter is the package's python.wasm, which its command, a launcher found on
++            # PATH, runs with the manifest's argv[0]: the venv's python is a link to the wasm, which finds the venv's
++            # pyvenv.cfg next to it, and the standard library from its home)
++            wasm = os.path.join(sys.base_prefix, 'bin', 'python.wasm')
++            if os.path.isfile(wasm):
++                executable = wasm
+         if not executable:  # see gh-96861
+             raise ValueError('Unable to determine path to the running '
+                              'Python interpreter. Provide an explicit path or '
 diff --git a/Modules/_posixsubprocess.c b/Modules/_posixsubprocess.c
 index f42c990..c21aa1a 100644
 --- a/Modules/_posixsubprocess.c

@@ -39,7 +39,8 @@
     "thr/kill.js": "// kill.js: python's threads still running, its main thread in a join, when its parent signals it (SIGKILL, SIGTERM:\n// it ends; SIGINT: a KeyboardInterrupt): what its threads write stops with it\nconst { spawn } = require(\"child_process\"), fs = require(\"fs\");\nconst size = () => [0, 1, 2].reduce((n, i) => n + (fs.existsSync(\"ticks-\" + i + \".txt\") ? fs.statSync(\"ticks-\" + i + \".txt\").size : 0), 0);\nconst once = (sig) => new Promise((done) => {\n  for (const i of [0, 1, 2]) fs.rmSync(\"ticks-\" + i + \".txt\", { force: true });\n  const p = spawn(\"python3.15\", [\"ticks.py\"], { stdio: [\"ignore\", \"pipe\", \"inherit\"] });\n  let out = \"\";\n  p.stdout.on(\"data\", (d) => { if (!out) setTimeout(() => p.kill(sig), 200); out += d; });\n  p.on(\"close\", (code, signal) => {\n    const a = size();\n    setTimeout(() => { console.log(sig + \": exit \" + code + \" \" + signal + \", \" + JSON.stringify(out) + \", ticks written \" + (a > 0) + \", after its exit \" + (size() - a)); done(); }, 1000);\n  });\n});\n(async () => { for (const sig of [\"SIGKILL\", \"SIGTERM\", \"SIGINT\"]) await once(sig); })();\n",
     "spin.py": "# A signal while Python computes in a loop of its own, which makes no system call: the eval loop makes one\n# now and then (wasi.patch), where wasix-lite's runner delivers it, and the KeyboardInterrupt comes there, as natively.\nimport os\nimport subprocess\nimport sys\nimport time\n\nk = subprocess.Popen([sys.executable, \"-c\", \"import os, sys, time; time.sleep(1); os.kill(int(sys.argv[1]), 2)\", str(os.getpid())])\nt = time.monotonic()\ntry:\n    while True:\n        pass\nexcept KeyboardInterrupt:\n    print(\"KeyboardInterrupt\", time.monotonic() - t < 8)\nk.wait()\n",
     "ffi.py": "# ctypes where a library is not there: its types, sizeof, a Structure; find_library finds none, CDLL is OSError\n# (as natively for a library that is not installed; on WASI for any)\nimport ctypes, ctypes.util\nprint(ctypes.sizeof(ctypes.c_char), ctypes.sizeof(ctypes.c_int), ctypes.sizeof(ctypes.c_longlong), ctypes.c_int(5).value)\nclass P(ctypes.Structure):\n    _fields_ = [('x', ctypes.c_int), ('y', ctypes.c_int)]\np = P(1, 2)\nprint(p.x, p.y, ctypes.sizeof(P))\nprint(ctypes.util.find_library('webpod-not-there'))\ntry:\n    ctypes.CDLL('libwebpod-not-there.so')\nexcept OSError:\n    print('OSError')\n",
-    "proc/group.py": "# preexec_fn (on WASI not run, a RuntimeWarning once), os.killpg of a child in a group of its own\nimport os, signal, subprocess, sys, time, warnings\nwarnings.simplefilter('ignore', RuntimeWarning)\nr = subprocess.run([sys.executable, '-c', 'print(\"child\")'], preexec_fn=lambda: os.setpgrp(), capture_output=True, text=True)\nprint(r.stdout.strip(), r.returncode)\np = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'], process_group=0)\ntime.sleep(0.5)\nos.killpg(p.pid, signal.SIGTERM)\nprint(p.wait())\n"
+    "proc/group.py": "# preexec_fn (on WASI not run, a RuntimeWarning once), os.killpg of a child in a group of its own\nimport os, signal, subprocess, sys, time, warnings\nwarnings.simplefilter('ignore', RuntimeWarning)\nr = subprocess.run([sys.executable, '-c', 'print(\"child\")'], preexec_fn=lambda: os.setpgrp(), capture_output=True, text=True)\nprint(r.stdout.strip(), r.returncode)\np = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'], process_group=0)\ntime.sleep(0.5)\nos.killpg(p.pid, signal.SIGTERM)\nprint(p.wait())\n",
+    "pip/mkwheel.py": "# A wheel of a pure-Python package (demo 1.0), for pip to install offline\nimport base64, hashlib, zipfile\nfiles = {\"demo/__init__.py\": b\"VALUE = 'from the demo wheel'\\n\", \"demo/data.txt\": b\"data\\n\"}\nmeta = \"demo-1.0.dist-info/\"\nfiles[meta + \"METADATA\"] = b\"Metadata-Version: 2.1\\nName: demo\\nVersion: 1.0\\n\"\nfiles[meta + \"WHEEL\"] = b\"Wheel-Version: 1.0\\nGenerator: mkwheel\\nRoot-Is-Purelib: true\\nTag: py3-none-any\\n\"\nh = lambda b: \"sha256=\" + base64.urlsafe_b64encode(hashlib.sha256(b).digest()).rstrip(b\"=\").decode()\nrecord = \"\".join(\"%s,%s,%d\\n\" % (n, h(b), len(b)) for n, b in files.items()) + meta + \"RECORD,,\\n\"\nwith zipfile.ZipFile(\"demo-1.0-py3-none-any.whl\", \"w\") as z:\n    for n, b in files.items():\n        z.writestr(n, b)\n    z.writestr(meta + \"RECORD\", record)\n"
   },
   "cases": [
     {
@@ -457,6 +458,58 @@
         "spin.py"
       ],
       "hostOnly": true
+    },
+    {
+      "name": "os-umask",
+      "cmd": [
+        "python3.15",
+        "-c",
+        "import os; os.umask(0o077); print(oct(os.umask(0o022)), 'umask' in os.__all__)"
+      ]
+    },
+    {
+      "name": "pip-offline",
+      "cwd": "pip",
+      "before": [
+        [
+          "python3.15",
+          "mkwheel.py"
+        ],
+        [
+          "pip3.15",
+          "install",
+          "-q",
+          "--no-index",
+          "--find-links",
+          ".",
+          "--target",
+          "t",
+          "demo"
+        ]
+      ],
+      "cmd": [
+        "python3.15",
+        "-c",
+        "import os, sys; sys.path.insert(0, 't'); import demo; print(demo.VALUE, sorted(os.listdir('t')), sorted(os.listdir('t/demo')))"
+      ]
+    },
+    {
+      "name": "pip-venv",
+      "cwd": "pip",
+      "hostOnly": true,
+      "before": [
+        [
+          "python3.15",
+          "-m",
+          "venv",
+          "v"
+        ]
+      ],
+      "cmd": [
+        "v/bin/python",
+        "-c",
+        "import pip, sys; print(pip.__version__, sys.prefix != sys.base_prefix, sys.prefix.endswith('/v'))"
+      ]
     }
   ]
 }

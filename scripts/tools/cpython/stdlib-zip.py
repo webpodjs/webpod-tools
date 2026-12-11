@@ -10,9 +10,9 @@ import sys
 import zipfile
 
 src, out = sys.argv[1:3]
-# Not of use on WASI, or not the library: the tests, IDLE and Tk, the bundled pip (no network), the static library's
-# config directory, site-packages (a directory of its own, next to the zip).
-SKIP_TOP = {"test", "idlelib", "tkinter", "turtledemo", "turtle.py", "ensurepip", "site-packages", "lib-dynload", "__pycache__"}
+# Not of use on WASI, or not the library: the tests, IDLE and Tk, the static library's config directory, site-packages
+# (a directory of its own, next to the zip: pip is there, from ensurepip's wheel, which stays in the zip for venv).
+SKIP_TOP = {"test", "idlelib", "tkinter", "turtledemo", "turtle.py", "site-packages", "lib-dynload", "__pycache__"}
 SKIP_DIRS = {"__pycache__", "tests", "idle_test"}
 
 files = []

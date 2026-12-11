@@ -28,7 +28,7 @@ if (!c || !["wasm", "native", "wasm-run"].includes(mode)) { console.error("usage
 const plan = ([cmd, ...args], cwd) => {
   const pkg = join(here, "pkg");
   const m = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8")).webpod, def = m.commands[cmd];
-  const sub = (s) => String(s).replaceAll("${pkg}", pkg).replaceAll("${cwd}", cwd);
+  const sub = (s) => String(s).replaceAll("${pkg}", pkg).replaceAll("${cwd}", cwd).replaceAll("${home}", process.env.HOME ?? "/root");
   const env = { PWD: cwd };
   for (const [k, v] of Object.entries(def.env ?? {})) env[k] = sub(v);
   const abi = def.abi ?? m.abi, node = abi === "node";

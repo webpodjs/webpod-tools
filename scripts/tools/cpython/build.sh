@@ -100,6 +100,10 @@ mkdir -p "$PKG/lib/python3.15/site-packages" "$PKG/lib/python3.15/lib-dynload"
 # (CPython's line REPL on a terminal, without PyREPL's warning: PYTHON_BASIC_REPL for its main only; in the
 # zip, which is on sys.path in a venv too)
 cp "$TOOLS/cpython/sitecustomize.py" "$lib/sitecustomize.py"
+# ctypes without _ctypes (libffi has no WASI port): its names and types, no foreign calls (ctypes-wasi.py); its util
+# finds no library
+cp "$TOOLS/cpython/ctypes-wasi.py" "$lib/ctypes/__init__.py"
+cp "$TOOLS/cpython/ctypes-util-wasi.py" "$lib/ctypes/util.py"
 "$build_py" "$TOOLS/cpython/stdlib-zip.py" "$lib" "$PKG/lib/python315.zip"
 cp "$lib/site-packages/README.txt" "$PKG/lib/python3.15/site-packages/README.txt"
 printf 'The extension modules of this build are built into python.wasm.\n' > "$PKG/lib/python3.15/lib-dynload/README.txt"

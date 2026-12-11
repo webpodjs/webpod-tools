@@ -1,17 +1,48 @@
 diff --git a/Lib/subprocess.py b/Lib/subprocess.py
-index 4a956cd..cb29f9a 100644
 --- a/Lib/subprocess.py
 +++ b/Lib/subprocess.py
-@@ -75,7 +75,8 @@
+@@ -75,7 +75,9 @@
      _mswindows = True
  
  # some platforms do not support subprocesses
 -_can_fork_exec = sys.platform not in {"emscripten", "wasi", "ios", "tvos", "watchos"}
 +# (WASI: _posixsubprocess.fork_exec is posix_spawn, wasix-lite's: webpod's build)
 +_can_fork_exec = sys.platform not in {"emscripten", "ios", "tvos", "watchos"}
++_wasi_preexec_warned = False
  
  if _mswindows:
      import _winapi
+@@ -1041,6 +1043,14 @@
+             if creationflags != 0:
+                 raise ValueError("creationflags is only supported on Windows "
+                                  "platforms")
++            if preexec_fn is not None and sys.platform == "wasi":
++                # (webpod's build: a child is posix_spawn's, there is no fork to run code in before it; each process
++                # is a process group of its own already, what most preexec_fn make with setsid or setpgrp)
++                global _wasi_preexec_warned
++                if not _wasi_preexec_warned:
++                    _wasi_preexec_warned = True
++                    warnings.warn("preexec_fn is not run on WASI (no fork): it is ignored", RuntimeWarning, stacklevel=2)
++                preexec_fn = None
+ 
+         self.args = args
+         self.stdin = None
+diff --git a/Lib/os.py b/Lib/os.py
+--- a/Lib/os.py
++++ b/Lib/os.py
+@@ -1215,3 +1215,12 @@
+ else:
+     # Just an alias to cpu_count() (same docstring)
+     process_cpu_count = cpu_count
++
++
++if sys.platform == "wasi" and not _exists("killpg") and _exists("kill"):
++    # (webpod's build: wasix-lite makes each process a process group of its own, whose id is its pid)
++    def killpg(pgid, signal, /):
++        """Kill a process group with a signal. On WASI each process is a group of its own: pgid's process."""
++        kill(pgid, signal)
++
++    __all__.append("killpg")
 diff --git a/Modules/_posixsubprocess.c b/Modules/_posixsubprocess.c
 index f42c990..c21aa1a 100644
 --- a/Modules/_posixsubprocess.c

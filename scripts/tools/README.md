@@ -130,9 +130,12 @@ ports are the pod's).
   07777)` (host mode's own extension, not WASIX's; 0 from another runner, Wasmer's or node's, which leaves
   wasi-libc's answers: no mode bits, `X_OK` granted); `mmap`, `munmap`, `mprotect` and `msync` (wasi-libc's emulation,
   a copy in the heap, with `msync`, and a shared writable mapping's writes written back to its file by `msync` and
-  `munmap`: not at once; a program includes `sys/mman.h` with `_WASI_EMULATED_MMAN` defined). Built with `$WEBPOD_WASIX_CFLAGS`
-  (`common/wasix-include/`: wasi-libc's headers with what its wasip1 target leaves out: spawn.h, sys/wait.h, popen,
-  netdb.h, the socket functions and options; sigset_t as musl's, a nonzero O_CLOEXEC, sockaddr_un's path) and linked
+  `munmap`: not at once; a program includes `sys/mman.h` with `_WASI_EMULATED_MMAN` defined); `epoll_create`,
+  `epoll_create1`, `epoll_ctl`, `epoll_wait`, `epoll_pwait` and `eventfd`, `eventfd_read`, `eventfd_write` (wasix-lite's
+  step 5: level-triggered, `EPOLLET` taken as that, `EPOLLONESHOT`; `EFD_SEMAPHORE`, `EFD_NONBLOCK`, `EFD_CLOEXEC`).
+  Built with `$WEBPOD_WASIX_CFLAGS` (`common/wasix-include/`: wasi-libc's headers with what its wasip1 target leaves
+  out: spawn.h, sys/wait.h, popen, netdb.h, the socket functions and options, sys/epoll.h, sys/eventfd.h; sigset_t as
+  musl's, a nonzero O_CLOEXEC, sockaddr_un's path) and linked
   before `$WEBPOD_POSIX` and `$WASI_LIBS`, whose answers for these it replaces.
   `packages/host-exec/test/fixtures/wxprobe` is its test program.
 - **Threads** (wasix-lite's step 4, docs/design/wasix-lite.md §2.4): `$WASI_CC_THREADS` (wasm32-wasip1-threads, `-pthread`:

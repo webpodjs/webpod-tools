@@ -59,7 +59,14 @@ while read -r pkg file <&3; do
     continue
   fi
   # shellcheck disable=SC2086
-  ids=$(npm trust list "$pkg" --json $otp 2>/dev/null | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' || true)
+  listed=$(npm trust list "$pkg" --color=false $otp 2>/dev/null || true)
+  # (its text: an "id: <id>" line for each trusted publisher)
+  ids=$(printf '%s\n' "$listed" | sed -n 's/^[[:space:]]*id:[[:space:]]*\([^[:space:]]*\).*/\1/p')
+  if [ -z "$ids" ] && printf '%s\n' "$listed" | grep -qi 'github'; then
+    echo "skip $pkg: npm trust list shows a trusted publisher but no id to revoke:" >&2
+    printf '%s\n' "$listed" >&2
+    continue
+  fi
   if [ -n "$ids" ]; then
     if [ -z "$replace" ]; then
       echo "skip $pkg: has a trusted publisher already (npm trust list $pkg; --replace sets it up again)"

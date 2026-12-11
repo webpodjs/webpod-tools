@@ -1,7 +1,7 @@
 {
   "name": "busybox",
   "version": "1.37.0",
-  "revision": 1,
+  "revision": 2,
   "title": "BusyBox",
   "summary": "the Swiss Army knife of embedded Linux: awk, sed, grep, diff, patch, find, xargs, less, vi, tar, gzip, ...",
   "license": "GPL-2.0-only",

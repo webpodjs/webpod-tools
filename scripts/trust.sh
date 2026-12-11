@@ -1,22 +1,26 @@
 #!/bin/sh
 # Sets up npm's trusted publishing for this repository's packages, once, by a maintainer logged in to npm with 2FA
 # (npm login; npm 11.15 or later):
-#   scripts/trust.sh [--dry-run] [--otp <code>] [<package>...]
+#   scripts/trust.sh [--dry-run] [--otp <code>] [--replace] [<package>...]
 # Each package gets one trusted publisher, GitHub Actions: this repository (TOOLS_REPO, webpodjs/webpod-tools), the
 # workflow that builds it and the environment npm, allowed to stage only (--allow-stage-publish: npm stage publish; a
 # maintainer still approves each version with 2FA). The packages: @webpodjs/tool-<name> for each scripts/tools/<name>
 # (tools.yml), the oxc bindings (oxc-wasip1.yml), @webpodjs/typescript-wasip1 (typescript-wasip1.yml); with names
 # given, those only. One that npm has not got yet (a new tool, published by hand first) or that has a trusted publisher
-# already (npm trust list) is skipped. npm asks for 2FA at the first, in the browser (its URL; npm waits for it): the
-# page offers to skip it for the next 5 minutes, which covers the rest. Or --otp <code>, given to each call (a code
-# from an authenticator app lasts about 30 s: use it for one or two packages at a time).
+# already (npm trust list) is skipped, unless --replace: then its trusted publishers are revoked (npm trust revoke) and
+# this one is set up again (one npm shows as expired, or set up wrongly). npm asks for 2FA at the first, in the
+# browser (its URL; npm waits for it): the page offers to skip it for the next 5 minutes, which covers the rest. Or
+# --otp <code>, given to each call (a code from an authenticator app lasts about 30 s: use it for one or two packages
+# at a time).
 set -eu
 dry=
 otp=
+replace=
 while [ $# -gt 0 ]; do
   case $1 in
     --dry-run) dry=--dry-run; shift ;;
     --otp) otp="--otp=$2"; shift 2 ;;
+    --replace) replace=1; shift ;;
     -*) echo "unknown option $1" >&2; exit 2 ;;
     *) break ;;
   esac
@@ -53,9 +57,22 @@ while read -r pkg file <&3; do
     echo "skip $pkg: not on npm yet (publish its first version by hand, then run this for it)"
     continue
   fi
-  if npm trust list "$pkg" 2>/dev/null | grep -qi 'github'; then
-    echo "skip $pkg: has a trusted publisher already (npm trust list $pkg)"
-    continue
+  # shellcheck disable=SC2086
+  ids=$(npm trust list "$pkg" --json $otp 2>/dev/null | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' || true)
+  if [ -n "$ids" ]; then
+    if [ -z "$replace" ]; then
+      echo "skip $pkg: has a trusted publisher already (npm trust list $pkg; --replace sets it up again)"
+      continue
+    fi
+    for id in $ids; do
+      if [ -n "$dry" ]; then
+        echo "would revoke $pkg's trusted publisher $id"
+      else
+        # shellcheck disable=SC2086
+        npm trust revoke "$pkg" --id="$id" --yes $otp
+        echo "revoked $pkg's trusted publisher $id"
+      fi
+    done
   fi
   # shellcheck disable=SC2086
   npm trust github "$pkg" --repo "$repo" --file "$file" --env npm --allow-stage-publish --yes $dry $otp

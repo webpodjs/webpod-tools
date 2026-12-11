@@ -217,7 +217,9 @@ The workflows hold no npm token: they stage through npm's trusted publishing, th
 publisher is this repository, that workflow and that environment, allowed to stage only. `scripts/trust.sh` sets that
 up for every package (once, logged in to npm with 2FA; `--dry-run` first), or for the packages it is given. A new
 package needs its first version on npm before it can have a trusted publisher: publish it by hand (step 4), run
-`scripts/trust.sh @webpodjs/tool-<name>`, and the workflow stages its next versions. The other workflows
+`scripts/trust.sh @webpodjs/tool-<name>`, and the workflow stages its next versions. A package whose trusted
+publisher npm shows as expired (or that was set up wrongly) is set up again with `scripts/trust.sh --replace
+<package>...`: its trusted publishers are revoked, then this one added. The other workflows
 (`oxc-wasip1.yml`, `typescript-wasip1.yml`) stage their builds on main the same way (`scripts/stage-publish.sh`).
 
 ## Later

@@ -206,7 +206,13 @@ export async function run(argv, { command = "python3", exe = null, venv = null, 
     } catch (e) {
       if (e.code === "EOF") return 0;
       // (CPython reads with the GIL released: taken again to ask Python)
-      if (e.code === "EINTR" && SIGNALS[e.signal] && withGil(py, () => sig.handled(SIGNALS[e.signal])) < 0) { process.removeAllListeners(e.signal); process.kill(process.pid, e.signal); }
+      // (the signal word put back once asked: in it as Python runs handled(), it would raise the KeyboardInterrupt there)
+      if (e.code === "EINTR" && SIGNALS[e.signal]) {
+        const v = Atomics.exchange(sig.interrupt, 0, 0);
+        let how;
+        try { how = withGil(py, () => sig.handled(SIGNALS[e.signal])); } finally { if (v) Atomics.store(sig.interrupt, 0, v); }
+        if (how < 0) { process.removeAllListeners(e.signal); process.kill(process.pid, e.signal); }
+      }
       throw e;
     }
   }, isatty: isatty(0) });

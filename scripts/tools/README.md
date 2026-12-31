@@ -165,7 +165,8 @@ ports are the pod's).
 
 A version once published cannot be replaced: a change of the recipe is a new revision (`-wp.<n+1>`), an upstream
 update a new version (`-wp.1`). `.github/workflows/tools.yml` builds and tests every tool (by hand, or on a change of
-`scripts/tools/`) and keeps the tarballs as the run's artifact; publishing is by hand,
+`scripts/tools/` pushed to main; a pull request only the tools whose directories it changes, every one when it changes
+`common/`, the scripts here or the workflow) and keeps the tarballs as the run's artifact; publishing is by hand,
 `npm publish <tarball> --access public --tag latest` for each (`-wp.<n>` is a prerelease to npm, so the tag is needed).
 
 Every package's complete source is a release of this repository, `<name>-<version>`

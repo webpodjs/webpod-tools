@@ -3,6 +3,8 @@ name: tools
 # upstream source for wasm32-wasip1 and for the runner, its test.json run (the wasm on node's WASI against the native
 # build), the tarballs kept as the run's artifact. Run by hand with release, it also releases the sources of each that
 # built and passed (scripts/tools/release-sources.sh: the release <tool>-<version>, which its webpod.source names).
+# A pull request builds the tools whose directories it changes, and all of them when it changes what they share
+# (scripts/tools/common, build.sh and the other scripts there, this workflow); a push to main and a run by hand all.
 # On main (a push, or by hand with publish), each that built and passed and whose version npm has not got is released
 # and staged for publishing (scripts/tools/publish.sh --stage, npm's trusted publishing, the environment npm): a
 # maintainer approves it with 2FA (npm stage list, npm stage approve <id>), which publishes it (scripts/tools/README.md,
@@ -39,13 +41,34 @@ jobs:
       pending: ${{ steps.l.outputs.pending }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # (a pull request's merge commit and its base: what it changes)
+          fetch-depth: 2
       - id: l
         env:
           TOOLS: ${{ inputs.tools }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -eu
           all=$(cd scripts/tools && for d in */; do [ -f "$d/tool.json" ] && echo "${d%/}"; done)
           want=${TOOLS:-$all}
+          if [ "$EVENT" = pull_request ]; then
+            # The tools whose directories it changes (a removed one: none), or all of them for a change to what they
+            # share; Markdown at the top of scripts/tools changes none.
+            want=$(git diff --name-only HEAD^1 HEAD | while IFS= read -r f; do
+              case $f in
+                scripts/tools/*/*)
+                  t=${f#scripts/tools/}; t=${t%%/*}
+                  if printf '%s\n' "$all" | grep -qx -- "$t"; then echo "$t"
+                  elif [ -d "scripts/tools/$t" ]; then echo ALL
+                  fi ;;
+                scripts/tools/*.md) ;;
+                *) echo ALL ;;
+              esac
+            done | sort -u)
+            if printf '%s\n' "$want" | grep -qx ALL; then want=$all; fi
+            echo "the pull request's tools:" ${want:-none}
+          fi
           # Only tool directories get into a command line below.
           for t in $want; do printf '%s\n' "$all" | grep -qx -- "$t" || { echo "no tool $t" >&2; exit 1; }; done
           echo "tools=$(node -e 'console.log(JSON.stringify(process.argv.slice(1)))' $want)" >> "$GITHUB_OUTPUT"
@@ -59,6 +82,7 @@ jobs:
 
   build:
     needs: list
+    if: needs.list.outputs.tools != '[]'
     strategy:
       fail-fast: false
       matrix:
